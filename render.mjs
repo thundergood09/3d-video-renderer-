@@ -1,3 +1,4 @@
+
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import {
@@ -11,12 +12,13 @@ import { spawn } from "node:child_process";
 
 const ROOT = process.cwd();
 const OUT = resolve(ROOT, "output");
-const FPS = 24;
-const DURATION = Number(process.env.DURATION || 6);
+
+const FPS = 12;
+const DURATION = Number(process.env.DURATION || 60);
 const TOTAL = Math.round(FPS * DURATION);
 
-if (!Number.isFinite(DURATION) || DURATION <= 0 || DURATION > 30) {
-  throw new Error("Duration must be between 0 and 30 seconds.");
+if (!Number.isFinite(DURATION) || DURATION <= 0 || DURATION > 60) {
+  throw new Error("Duration must be between 0 and 60 seconds.");
 }
 
 const mime = {
