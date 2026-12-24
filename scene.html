@@ -3,9 +3,8 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-html,body{margin:0;padding:0;overflow:hidden;background:#080b16}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101525}
 canvas{display:block}
 </style>
 </head>
@@ -13,438 +12,114 @@ canvas{display:block}
 <script type="module">
 import * as T from './node_modules/three/build/three.module.js';
 
-const W=1280,H=720;
 const scene=new T.Scene();
-scene.background=new T.Color(0x101827);
-scene.fog=new T.Fog(0x101827,25,100);
+scene.background=new T.Color(0x91c9f5);
+scene.fog=new T.Fog(0x91c9f5,20,65);
 
-const camera=new T.PerspectiveCamera(42,W/H,.1,250);
-camera.position.set(0,5,15);
+const camera=new T.PerspectiveCamera(45,9/16,.1,100);
+camera.position.set(0,5,13);
 
-const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
-renderer.setSize(W,H);
+const renderer=new T.WebGLRenderer({antialias:true});
+renderer.setSize(720,1280);
 renderer.setPixelRatio(1);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputColorSpace=T.SRGBColorSpace;
-renderer.toneMapping=T.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new T.HemisphereLight(0xb8d7ff,0x202030,2));
+scene.add(new T.HemisphereLight(0xffffff,0x526080,2));
+const sun=new T.DirectionalLight(0xffffff,2.5);
+sun.position.set(-5,10,7);
+sun.castShadow=true;
+scene.add(sun);
 
-const keyLight=new T.DirectionalLight(0xffffff,3);
-keyLight.position.set(-5,12,8);
-keyLight.castShadow=true;
-scene.add(keyLight);
+const mat=(color,roughness=.8)=>new T.MeshStandardMaterial({color,roughness});
+const ground=new T.Mesh(new T.PlaneGeometry(100,100),mat(0x62b96b));
+ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;scene.add(ground);
 
-const redLight=new T.PointLight(0xff173d,0,20);
-redLight.position.set(0,3,0);
-scene.add(redLight);
+function cube(x,y,z,sx,sy,sz,color){
+ const m=new T.Mesh(new T.BoxGeometry(sx,sy,sz),mat(color));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+function character(x,z,shirt,hair,skin=0xffc99c){
+ const g=new T.Group();g.position.set(x,0,z);scene.add(g);
+ const body=new T.Mesh(new T.BoxGeometry(.8,1.1,.45),mat(shirt));body.position.y=1.25;body.castShadow=true;g.add(body);
+ const head=new T.Mesh(new T.BoxGeometry(.72,.72,.72),mat(skin));head.position.y=2.2;head.castShadow=true;g.add(head);
+ const hairm=new T.Mesh(new T.BoxGeometry(.78,.3,.78),mat(hair));hairm.position.y=2.65;g.add(hairm);
+ const eyeMat=mat(0x171717);
+ for(const ex of [-.17,.17]){
+  const eye=new T.Mesh(new T.BoxGeometry(.07,.09,.035),eyeMat);
+  eye.position.set(ex,2.23,.37);g.add(eye);
+ }
+ for(const sx of [-.48,.48]){
+  const arm=new T.Mesh(new T.BoxGeometry(.22,.85,.25),mat(shirt));
+  arm.position.set(sx,1.3,0);g.add(arm);
+  const leg=new T.Mesh(new T.BoxGeometry(.28,.75,.3),mat(0x26334b));
+  leg.position.set(sx*.55,.38,0);g.add(leg);
+ }
+ return g;
+}
 
-const blueLight=new T.PointLight(0x278bff,2,25);
-blueLight.position.set(5,5,-5);
-scene.add(blueLight);
+// Colorful Roblox-style town
+for(let i=0;i<7;i++){
+ const x=(i-3)*5;
+ cube(x,1.5,-10,4,3,3,[0xffb45e,0x83c9ff,0xff8f9c,0xa6df9b][i%4]);
+ cube(x,3.4,-10,4.3,.35,3.3,0xf5e7c9);
+ for(let j=0;j<2;j++)cube(x+(j?0.8:-.8),1.8,-8.45,.65,.8,.08,0x5b83aa);
+}
+for(let i=0;i<8;i++){
+ const x=(i-4)*2.5;
+ cube(x,.35,-3,.18,.7,.18,0x79533a);
+ const tree=new T.Mesh(new T.SphereGeometry(.8,8,8),mat(0x3b9c62));
+ tree.position.set(x,1.25,-3);scene.add(tree);
+}
 
-const mat=(color,roughness=.8,metalness=0)=>
-new T.MeshStandardMaterial({color,roughness,metalness});
+const kabir=character(-2,2,0x2785e9,0x17151c);
+const meera=character(3,1,0xff70a6,0x4a2419);
+const dhruv=character(1,-1,0x7839b8,0x151515);
 
-const M={
-skin:mat(0xe7b58f),
-skin2:mat(0xd99c78),
-black:mat(0x171923),
-hair:mat(0x11131c),
-white:mat(0xe9edf4),
-red:mat(0xb81732),
-blue:mat(0x243c72),
-pants:mat(0x202635),
-shoe:mat(0x111111),
-eye:mat(0x101018),
-gold:mat(0xffc84a,0.35,.5),
-glow:new T.MeshBasicMaterial({color:0xff173d}),
-purple:new T.MeshStandardMaterial({color:0x44246f,emissive:0x18052c}),
-floor:mat(0x202a3c)
+const diamond=new T.Mesh(new T.OctahedronGeometry(.55),new T.MeshStandardMaterial({color:0x39dfff,emissive:0x087bff,emissiveIntensity:1.2,metalness:.4,roughness:.2}));
+diamond.position.set(-2,3,2);scene.add(diamond);
+
+const caseBox=cube(5,1.2,-1,2.5,2.4,1.3,0x263b68);
+const contract=cube(4,1.8,-.2,.8,1.1,.08,0xf5e8bf);
+
+let caption=document.createElement('div');
+caption.style.cssText='position:absolute;top:7%;left:5%;width:90%;text-align:center;color:white;font:bold 38px Arial;text-shadow:3px 4px 5px #111;pointer-events:none';
+document.body.appendChild(caption);
+
+const lines=[
+ ["SORRY KE HEERE",0],
+ ["Kabir har baat par sorry bolta tha...",6],
+ ["Aur har sorry se ek neela heera banta!",12],
+ ["Dhruv ne ye raaz jaan liya.",18],
+ ["Woh jaanbujhkar Kabir ko takraata...",24],
+ ["Aur saare heere jama karta gaya!",30],
+ ["Meera ko uska raaz mil gaya.",36],
+ ["Ye raha tumhara asli contract!",42],
+ ["Dhruv ke saare heere gayab ho gaye.",48],
+ ["Kabir ne seekha: har galti tumhari nahi hoti.",54]
+];
+
+window.renderAt=(t)=>{
+ const sec=Math.max(0,Math.min(59.99,t));
+ const idx=Math.min(lines.length-1,Math.floor(sec/6));
+ caption.textContent=lines[idx][0];
+
+ diamond.visible=sec<42;
+ diamond.position.y=3+Math.sin(sec*3)*.2;
+ diamond.rotation.y=sec*1.5;
+ kabir.position.x=-2+Math.sin(sec*.7)*.25;
+ meera.position.x=3+Math.sin(sec*.6)*.2;
+ dhruv.position.x=1+Math.sin(sec*.8)*.2;
+
+ if(sec<18){camera.position.set(0,4,13);camera.lookAt(0,1.5,0);}
+ else if(sec<36){camera.position.set(1,4,11);camera.lookAt(0,1.5,0);}
+ else {camera.position.set(2,4,12);camera.lookAt(1,1.5,0);}
+
+ renderer.render(scene,camera);
 };
-
-function box(parent,w,h,d,material,x=0,y=0,z=0){
-const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);
-mesh.position.set(x,y,z);
-mesh.castShadow=true;
-mesh.receiveShadow=true;
-parent.add(mesh);
-return mesh;
-}
-
-function sphere(parent,r,material,x,y,z){
-const mesh=new T.Mesh(new T.SphereGeometry(r,12,10),material);
-mesh.position.set(x,y,z);
-mesh.castShadow=true;
-parent.add(mesh);
-return mesh;
-}
-
-function makeCharacter(name,skin,hair,shirt,pants,style){
-const root=new T.Group();
-scene.add(root);
-
-const body=new T.Group();
-root.add(body);
-
-// Torso
-box(body,1.05,1.05,.52,shirt,0,2.05,0);
-
-// Neck and head
-box(body,.32,.25,.3,skin,0,2.7,0);
-const head=new T.Group();
-head.position.set(0,3.18,0);
-body.add(head);
-box(head,.82,.82,.72,skin,0,0,0);
-
-// Hair cap
-box(head,.88,.22,.78,hair,0,.46,-.02);
-
-// Hair blocks
-if(style==="spiky"){
-box(head,.25,.32,.3,hair,-.28,.55,.05);
-box(head,.28,.36,.3,hair,0,.62,.04);
-box(head,.25,.28,.3,hair,.27,.52,.05);
-box(head,.3,.24,.25,hair,-.38,.32,.25);
-}else{
-box(head,.25,.28,.3,hair,-.3,.55,.02);
-box(head,.25,.3,.3,hair,0,.58,.02);
-box(head,.25,.28,.3,hair,.3,.53,.02);
-}
-
-// Face eyes
-box(head,.10,.12,.035,M.eye,-.19,.04,.37);
-box(head,.10,.12,.035,M.eye,.19,.04,.37);
-box(head,.24,.045,.035,M.eye,0,-.19,.375);
-
-// Eyebrows
-box(head,.17,.045,.04,hair,-.19,.17,.38);
-box(head,.17,.045,.04,hair,.19,.17,.38);
-
-// Outfit details
-box(body,.12,.72,.04,M.red,-.29,2.05,.28);
-box(body,.12,.72,.04,M.red,.29,2.05,.28);
-box(body,.28,.12,.05,M.gold,0,2.1,.3);
-
-// Arms
-const arms=[];
-for(const side of [-1,1]){
-const pivot=new T.Group();
-pivot.position.set(side*.67,2.48,0);
-body.add(pivot);
-box(pivot,.38,.92,.42,shirt,0,-.43,0);
-box(pivot,.34,.28,.37,skin,0,-.99,0);
-arms.push(pivot);
-}
-
-// Legs
-const legs=[];
-for(const side of [-1,1]){
-const pivot=new T.Group();
-pivot.position.set(side*.27,1.55,0);
-body.add(pivot);
-box(pivot,.43,1.05,.45,pants,0,-.48,0);
-box(pivot,.46,.27,.65,M.shoe,0,-1.07,.07);
-legs.push(pivot);
-}
-
-// Ren headphones
-if(style==="headphones"){
-box(head,.12,.55,.16,M.black,-.47,0,0);
-box(head,.12,.55,.16,M.black,.47,0,0);
-box(head,.65,.09,.14,M.black,0,.52,-.02);
-}
-
-// Leo shoulder detail
-if(style==="armor"){
-box(body,.48,.22,.55,M.black,-.52,2.53,0);
-box(body,.48,.22,.55,M.black,.52,2.53,0);
-}
-
-// Backpack
-if(style==="backpack"){
-box(body,.65,.8,.3,M.black,0,2.15,-.4);
-}
-
-return {name,root,body,arms,legs,head};
-}
-
-const kai=makeCharacter("Kai",M.skin,M.hair,M.black,M.pants,"spiky");
-const ren=makeCharacter("Ren",M.skin,M.white,M.white,M.blue,"headphones");
-const leo=makeCharacter("Leo",M.skin2,M.black,M.red,M.pants,"armor");
-
-kai.root.position.set(-2,0,0);
-ren.root.position.set(1,0,-1);
-leo.root.position.set(3,0,-2);
-
-function ground(color=0x202a3c){
-const g=new T.Group();
-scene.add(g);
-box(g,100,.3,100,mat(color),0,-.2,0);
-return g;
-}
-ground();
-
-// School buildings
-function building(x,z,color){
-const g=new T.Group();
-scene.add(g);
-box(g,9,7,5,mat(color),x,3.3,z);
-for(let i=0;i<4;i++){
-box(g,.9,1.2,.08,mat(0x7ca4c7),x-3+i*2,3.7,z+2.55);
-}
-box(g,10,.3,6,mat(0x303849),x,6.9,z);
-}
-building(-12,-10,0x39485e);
-building(12,-14,0x34435a);
-
-// Street lights
-function lamp(x,z){
-const g=new T.Group();scene.add(g);
-const pole=mat(0x333a48);
-box(g,.12,5,.12,pole,x,2.5,z);
-box(g,.8,.12,.2,M.gold,x,5,z);
-const light=new T.PointLight(0xffdca0,2,10);
-light.position.set(x,4.8,z);
-scene.add(light);
-}
-lamp(-6,-2);lamp(7,-3);
-
-// Rain particles
-const rainCount=650;
-const rainGeo=new T.BufferGeometry();
-const rainPositions=new Float32Array(rainCount*3);
-for(let i=0;i<rainCount;i++){
-rainPositions[i*3]=(Math.random()-.5)*35;
-rainPositions[i*3+1]=Math.random()*16;
-rainPositions[i*3+2]=(Math.random()-.5)*30;
-}
-rainGeo.setAttribute('position',new T.BufferAttribute(rainPositions,3));
-const rain=new T.Points(rainGeo,new T.PointsMaterial({
-color:0x8bb9e8,size:.055,transparent:true,opacity:.7
-}));
-scene.add(rain);
-
-// Red cube
-const cubeGroup=new T.Group();
-scene.add(cubeGroup);
-const cubeMat=new T.MeshStandardMaterial({
-color:0x9d071e,emissive:0x650014,emissiveIntensity:1.5,
-metalness:.4,roughness:.25
-});
-const cube=box(cubeGroup,1.6,1.6,1.6,cubeMat,0,0,0);
-const cubeEdges=new T.LineSegments(
-new T.EdgesGeometry(new T.BoxGeometry(1.7,1.7,1.7)),
-new T.LineBasicMaterial({color:0xff4b65})
-);
-cubeGroup.add(cubeEdges);
-cubeGroup.position.set(0,2,0);
-
-// Energy veins around cube
-const energy=[];
-for(let i=0;i<14;i++){
-const points=[];
-let x=(Math.random()-.5)*4;
-let y=(Math.random()-.5)*4;
-let z=(Math.random()-.5)*4;
-points.push(new T.Vector3(x,y,z));
-for(let j=0;j<4;j++){
-x+=(Math.random()-.5)*1.2;
-y+=(Math.random()-.5)*1.2;
-z+=(Math.random()-.5)*1.2;
-points.push(new T.Vector3(x,y,z));
-}
-const line=new T.Line(
-new T.BufferGeometry().setFromPoints(points),
-new T.LineBasicMaterial({color:0xff173d,transparent:true,opacity:.9})
-);
-cubeGroup.add(line);
-energy.push(line);
-}
-
-// Floating islands
-const islands=[];
-for(let i=0;i<6;i++){
-const g=new T.Group();
-scene.add(g);
-const rock=box(g,3.5,.8,3.2,mat(0x39445b),0,0,0);
-rock.rotation.y=Math.random();
-box(g,2.5,.25,2.3,mat(0x49634c),0,.5,0);
-g.position.set((i-2.5)*5,3+Math.random()*4,-8-Math.random()*7);
-islands.push(g);
-}
-
-// Glitch monster
-const monster=new T.Group();
-scene.add(monster);
-const monsterMat=new T.MeshStandardMaterial({
-color:0x160e29,emissive:0x2b063d,emissiveIntensity:1
-});
-box(monster,2.2,3.8,1.1,monsterMat,0,2,0);
-box(monster,2.8,.5,1.3,monsterMat,0,3.9,0);
-box(monster,.65,.65,.2,M.glow,-.55,2.6,.58);
-box(monster,.65,.65,.2,M.glow,.55,2.6,.58);
-for(let i=0;i<5;i++){
-box(monster,.3,1.2,.3,monsterMat,(i-2)*.55,4.4,0);
-}
-monster.position.set(8,0,-10);
-
-// Floating particles
-const particleCount=180;
-const pGeo=new T.BufferGeometry();
-const pPos=new Float32Array(particleCount*3);
-for(let i=0;i<particleCount;i++){
-pPos[i*3]=(Math.random()-.5)*24;
-pPos[i*3+1]=Math.random()*12;
-pPos[i*3+2]=(Math.random()-.5)*22;
-}
-pGeo.setAttribute('position',new T.BufferAttribute(pPos,3));
-const particles=new T.Points(pGeo,new T.PointsMaterial({
-color:0xff435e,size:.09,transparent:true,opacity:.75
-}));
-scene.add(particles);
-
-// Camera helpers
-const V=(x,y,z)=>new T.Vector3(x,y,z);
-function smooth(a,b,t){
-t=Math.max(0,Math.min(1,(t-a)/(b-a)));
-return t*t*(3-2*t);
-}
-function mix(a,b,t){return a+(b-a)*t;}
-
-function cameraShot(t){
-let x=0,y=5,z=15;
-let tx=0,ty=2,tz=0;
-
-if(t<8){
-x=mix(-7,-2,t/8);y=4.5;z=13;
-tx=-1;ty=2;tz=0;
-}else if(t<16){
-x=mix(4,-3,(t-8)/8);y=4;z=12;
-tx=0;ty=2;tz=0;
-}else if(t<25){
-x=0;y=4;z=10;
-tx=0;ty=2;tz=0;
-}else if(t<35){
-x=mix(5,0,(t-25)/10);y=5;z=10;
-tx=0;ty=2;tz=0;
-}else if(t<47){
-x=7;y=7;z=15;
-tx=0;ty=3;tz=-5;
-}else{
-x=mix(8,0,(t-47)/13);y=5;z=13;
-tx=0;ty=2.5;tz=-5;
-}
-
-camera.position.set(x,y,z);
-camera.lookAt(tx,ty,tz);
-}
-
-// Animation
-function animateCharacter(c,t,walking=true){
-const speed=walking?8:2;
-const swing=walking?Math.sin(t*speed)*.65:Math.sin(t*speed)*.04;
-c.legs[0].rotation.x=swing;
-c.legs[1].rotation.x=-swing;
-c.arms[0].rotation.x=-swing*.75;
-c.arms[1].rotation.x=swing*.75;
-c.body.position.y=walking?Math.abs(Math.sin(t*speed*2))*.06:Math.sin(t*2)*.025;
-c.root.rotation.y=Math.sin(t*.6)*.05;
-}
-
-// Scene timeline
-function update(t){
-t=Math.max(0,Math.min(60,t));
-cameraShot(t);
-
-const normal=1-smooth(7,10,t);
-const rainOn=smooth(8,12,t)*(1-smooth(23,27,t));
-const cubeOn=smooth(22,25,t)*(1-smooth(36,39,t));
-const islandOn=smooth(35,39,t);
-const monsterOn=smooth(45,49,t);
-
-kai.root.visible=true;
-ren.root.visible=true;
-leo.root.visible=t>5;
-
-kai.root.position.x=
-t<12?mix(-5,-1,smooth(0,12,t)):
-t<24?mix(-1,0,smooth(12,24,t)):
-t<38?-2:
-mix(-2,1,smooth(38,60,t));
-
-ren.root.position.x=
-t<12?mix(4,1,smooth(0,12,t)):
-t<24?1:
-t<40?2:
-mix(2,-1,smooth(40,60,t));
-
-leo.root.position.x=3+Math.sin(t*.5)*.5;
-
-animateCharacter(kai,t,t<16||t>39);
-animateCharacter(ren,t+1,t<16||t>39);
-animateCharacter(leo,t+2,t>10&&t<18);
-
-if(t<8){
-scene.background.set(0x91b5d3);
-scene.fog.color.set(0x91b5d3);
-}else if(t<22){
-scene.background.set(0x101827);
-scene.fog.color.set(0x101827);
-}else{
-scene.background.set(0x090c19);
-scene.fog.color.set(0x090c19);
-}
-
-rain.visible=rainOn>.05;
-const rp=rain.geometry.attributes.position.array;
-for(let i=0;i<rainCount;i++){
-rp[i*3+1]-=.24;
-if(rp[i*3+1]<0)rp[i*3+1]=16;
-}
-rain.geometry.attributes.position.needsUpdate=true;
-
-cubeGroup.visible=cubeOn>.05;
-cubeGroup.rotation.y=t*.5;
-cubeGroup.rotation.x=Math.sin(t)*.12;
-cubeGroup.position.y=2+Math.sin(t*2)*.25;
-cubeGroup.scale.setScalar(.5+cubeOn*.5);
-redLight.intensity=cubeOn*5;
-
-islands.forEach((g,i)=>{
-g.visible=islandOn>.05;
-g.position.y=4+Math.sin(t+i)*.35;
-g.rotation.y=t*.08+i;
-});
-
-monster.visible=monsterOn>.05;
-monster.position.x=mix(9,1,monsterOn);
-monster.position.z=-10;
-monster.rotation.y=Math.sin(t*2)*.08;
-monster.scale.setScalar(.8+monsterOn*.2);
-
-particles.visible=t>20;
-particles.rotation.y=t*.025;
-
-if(t>22&&t<39){
-kai.root.rotation.y=Math.sin(t)*.15;
-ren.root.rotation.y=-.3;
-}
-
-if(t>45){
-kai.root.rotation.y=.3;
-ren.root.rotation.y=.2;
-}
-
-renderer.render(scene,camera);
-}
-
-window.renderAt=(t)=>update(t);
-update(0);
-
+window.renderAt(0);
 </script>
 </body>
 </html>
