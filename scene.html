@@ -3,8 +3,9 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-html,body{margin:0;overflow:hidden;background:#111}
+html,body{margin:0;padding:0;overflow:hidden;background:#080b16}
 canvas{display:block}
 </style>
 </head>
@@ -12,655 +13,437 @@ canvas{display:block}
 <script type="module">
 import * as T from './node_modules/three/build/three.module.js';
 
+const W=1280,H=720;
 const scene=new T.Scene();
-const camera=new T.PerspectiveCamera(38,16/9,.1,180);
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
-renderer.setSize(1280,720);
+scene.background=new T.Color(0x101827);
+scene.fog=new T.Fog(0x101827,25,100);
+
+const camera=new T.PerspectiveCamera(42,W/H,.1,250);
+camera.position.set(0,5,15);
+
+const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
+renderer.setSize(W,H);
+renderer.setPixelRatio(1);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.toneMapping=T.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.22;
+renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new T.HemisphereLight(0xc9dcff,0x30283f,2.2));
+scene.add(new T.HemisphereLight(0xb8d7ff,0x202030,2));
 
-const key=new T.DirectionalLight(0xffe5d1,3.2);
-key.position.set(-4,8,7);
-key.castShadow=true;
-scene.add(key);
+const keyLight=new T.DirectionalLight(0xffffff,3);
+keyLight.position.set(-5,12,8);
+keyLight.castShadow=true;
+scene.add(keyLight);
 
-const rim=new T.DirectionalLight(0x799cff,2.4);
-rim.position.set(5,5,-6);
-scene.add(rim);
+const redLight=new T.PointLight(0xff173d,0,20);
+redLight.position.set(0,3,0);
+scene.add(redLight);
 
-const fill=new T.PointLight(0xff456d,35,18);
-fill.position.set(0,3,4);
-scene.add(fill);
+const blueLight=new T.PointLight(0x278bff,2,25);
+blueLight.position.set(5,5,-5);
+scene.add(blueLight);
 
-const matCache=new Map();
+const mat=(color,roughness=.8,metalness=0)=>
+new T.MeshStandardMaterial({color,roughness,metalness});
 
-function material(c,r=.58,m=0){
- const k=c+':'+r+':'+m;
- if(!matCache.has(k)){
-  matCache.set(k,new T.MeshStandardMaterial({
-   color:c,roughness:r,metalness:m
-  }));
- }
- return matCache.get(k);
-}
-
-const sphereGeo=new T.SphereGeometry(1,32,24);
-const boxGeo=new T.BoxGeometry(1,1,1);
-
-function group(p){
- const g=new T.Group();
- p.add(g);
- return g;
-}
-
-function ell(p,c,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
- const o=new T.Mesh(sphereGeo,material(c));
- o.position.set(x,y,z);
- o.scale.set(sx,sy,sz);
- o.rotation.set(rx,ry,rz);
- o.castShadow=true;
- o.receiveShadow=true;
- p.add(o);
- return o;
-}
-
-function box(p,c,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
- const o=new T.Mesh(boxGeo,material(c));
- o.position.set(x,y,z);
- o.scale.set(sx,sy,sz);
- o.rotation.set(rx,ry,rz);
- o.castShadow=true;
- p.add(o);
- return o;
-}
-
-function tapered(p,c,a,b,r1,r2){
- const d=new T.Vector3().subVectors(
-  new T.Vector3(...b),
-  new T.Vector3(...a)
- );
-
- const mesh=new T.Mesh(
-  new T.CylinderGeometry(r2,r1,d.length(),16,1),
-  material(c)
- );
-
- mesh.position.copy(
-  new T.Vector3(...a)
-  .add(new T.Vector3(...b))
-  .multiplyScalar(.5)
- );
-
- mesh.quaternion.setFromUnitVectors(
-  new T.Vector3(0,1,0),
-  d.normalize()
- );
-
- mesh.castShadow=true;
- p.add(mesh);
- return mesh;
-}
-
-function lock(p,c,x,y,z,sx,sy,sz,rz=0){
- const o=new T.Mesh(
-  new T.ConeGeometry(1,1,12),
-  material(c)
- );
-
- o.position.set(x,y,z);
- o.scale.set(sx,sy,sz);
- o.rotation.z=rz;
- o.rotation.x=-.16;
- o.castShadow=true;
- p.add(o);
- return o;
-}
-
-/* CHARACTER COLORS */
-
-const C={
- skin:0xf2c5ad,
- black:0x11131d,
- coat:0x171923,
- red:0xc62948,
- white:0xe9edf5,
- navy:0x252d42,
- blue:0x58b9ef,
- iris:0x8b3b59,
- gold:0xe9bd66
+const M={
+skin:mat(0xe7b58f),
+skin2:mat(0xd99c78),
+black:mat(0x171923),
+hair:mat(0x11131c),
+white:mat(0xe9edf4),
+red:mat(0xb81732),
+blue:mat(0x243c72),
+pants:mat(0x202635),
+shoe:mat(0x111111),
+eye:mat(0x101018),
+gold:mat(0xffc84a,0.35,.5),
+glow:new T.MeshBasicMaterial({color:0xff173d}),
+purple:new T.MeshStandardMaterial({color:0x44246f,emissive:0x18052c}),
+floor:mat(0x202a3c)
 };
 
-/* ANIME CHARACTER SYSTEM */
-
-function createPerson(parent,coat,hair,opt={}){
- const root=group(parent);
- const rig=group(root);
-
- const skin=opt.skin||C.skin;
- const eye=opt.eye||C.blue;
- const trim=opt.trim||0x55596c;
-
- const legs=[];
- const arms=[];
-
- // Legs and shoes
- for(const side of [-1,1]){
-  const hip=group(rig);
-  hip.position.set(side*.17,.78,0);
-
-  ell(hip,opt.pants||0x252737,
-   0,-.18,0,.145,.28,.16);
-
-  tapered(hip,opt.pants||0x252737,
-   [0,-.27,0],
-   [side*.015,-.69,.015],
-   .125,.085);
-
-  ell(hip,0x11131b,
-   0,-.73,.08,.13,.075,.23,0,0,side*.05);
-
-  ell(hip,0x34394b,
-   0,-.785,.12,.12,.018,.15);
-
-  legs.push(hip);
- }
-
- // Jacket torso
- ell(rig,coat,0,1.13,0,.34,.43,.205);
- ell(rig,coat,0,1.35,-.005,.29,.22,.19);
-
- ell(rig,opt.shirt||0x202330,
-  0,1.19,.185,.205,.34,.045);
-
- // Jacket panels
- ell(rig,coat,-.17,1.18,.16,.16,.36,.09,0,0,-.09);
- ell(rig,coat,.17,1.18,.16,.16,.36,.09,0,0,.09);
-
- box(rig,trim,0,1.18,.238,.018,.39,.012);
-
- // Collar
- ell(rig,coat,-.105,1.48,.16,.105,.18,.07,0,0,-.45);
- ell(rig,opt.lapel||coat,.105,1.48,.16,.105,.18,.07,0,0,.45);
-
- box(rig,opt.accent||C.red,
-  -.205,1.18,.205,.025,.31,.018,0,0,-.12);
-
- // Neck
- tapered(rig,skin,
-  [0,1.43,0],
-  [0,1.68,0],
-  .105,.09
- );
-
- // Head
- const head=group(rig);
- head.position.set(0,1.88,.015);
-
- ell(head,skin,0,0,0,.285,.36,.245);
- ell(head,skin,0,-.19,.055,.205,.16,.20);
-
- // Ears
- ell(head,skin,-.285,-.015,0,.055,.09,.07);
- ell(head,skin,.285,-.015,0,.055,.09,.07);
-
- // Anime eyes
- for(const s of [-1,1]){
-  ell(head,0x4a3038,
-   s*.112,.025,.211,.094,.083,.045,0,0,s*-.08);
-
-  ell(head,0xfffaff,
-   s*.112,.022,.244,.078,.066,.025);
-
-  ell(head,eye,
-   s*.112,.018,.266,.043,.055,.018);
-
-  ell(head,0x111522,
-   s*.112,.014,.281,.022,.042,.012);
-
-  ell(head,0xffffff,
-   s*.127,.042,.292,.012,.015,.007);
-
-  ell(head,hair,
-   s*.112,.111,.23,.094,.022,.027,0,0,s*.12);
-
-  ell(head,skin,
-   s*.112,-.055,.226,.078,.012,.012);
- }
-
- // Nose and mouth
- ell(head,0xd99f91,0,-.035,.244,.022,.045,.025);
- ell(head,0x9e5960,0,-.145,.229,.045,.009,.009);
-
- // Hair cap and back hair
- ell(head,hair,0,.235,-.055,.315,.22,.285);
- ell(head,hair,0,.02,-.205,.29,.28,.13);
-
- ell(head,hair,-.275,.045,-.015,.075,.22,.13);
- ell(head,hair,.275,.045,-.015,.075,.22,.13);
-
- // Layered fringe
- const fringe=[
-  [-.22,.18,.22,-.28],
-  [-.11,.21,.245,-.1],
-  [0,.19,.25,.04],
-  [.12,.21,.24,.15],
-  [.23,.16,.21,.3]
- ];
-
- for(const v of fringe){
-  lock(head,hair,
-   v[0],v[1],v[2],
-   .085,.28,.07,v[3]);
- }
-
- // Hair spikes
- lock(head,hair,-.2,.39,-.02,.09,.25,.075,-.5);
- lock(head,hair,-.04,.43,-.035,.085,.24,.07,-.12);
- lock(head,hair,.13,.4,-.02,.09,.25,.07,.3);
- lock(head,hair,.25,.32,-.015,.075,.22,.07,.55);
-
- // Hair highlights
- for(let i=0;i<3;i++){
-  ell(head,opt.highlight||0x343746,
-   -.13+i*.13,.29,.19,
-   .012,.13,.012,
-   0,0,-.18+i*.18);
- }
-
- // Arms
- for(const s of [-1,1]){
-  const arm=group(rig);
-  arm.position.set(s*.34,1.39,0);
-
-  ell(arm,coat,0,-.09,0,.145,.17,.15,0,0,s*.18);
-
-  tapered(arm,coat,
-   [0,-.12,0],
-   [s*.025,-.43,.025],
-   .125,.105);
-
-  tapered(arm,coat,
-   [s*.025,-.43,.025],
-   [s*.015,-.68,.055],
-   .105,.08);
-
-  ell(arm,trim,
-   s*.015,-.58,.05,.09,.045,.095);
-
-  ell(arm,skin,
-   s*.015,-.76,.065,.078,.105,.075);
-
-  arms.push(arm);
- }
-
- // Chest emblem
- if(opt.emblem){
-  ell(rig,opt.emblem,0,1.05,.245,.045,.06,.018);
- }
-
- // Ren's headphones
- if(opt.headphones){
-  const band=new T.Mesh(
-   new T.TorusGeometry(.31,.035,10,36,Math.PI),
-   material(0x151923)
-  );
-
-  band.position.set(0,2.01,-.01);
-  band.rotation.z=Math.PI;
-  rig.add(band);
-
-  for(const s of [-1,1]){
-   ell(rig,0x171b29,
-    s*.31,1.91,.01,.085,.12,.07);
-  }
- }
-
- return {root,head,arms,legs};
+function box(parent,w,h,d,material,x=0,y=0,z=0){
+const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);
+mesh.position.set(x,y,z);
+mesh.castShadow=true;
+mesh.receiveShadow=true;
+parent.add(mesh);
+return mesh;
 }
 
-/* CHARACTER ANIMATION */
-
-function pose(a,t,walk=0){
- const w=Math.sin(t*6.2)*.34*walk;
-
- a.arms[0].rotation.x=w;
- a.arms[1].rotation.x=-w;
-
- a.legs[0].rotation.x=-w;
- a.legs[1].rotation.x=w;
-
- a.head.rotation.y=Math.sin(t*1.4)*.035;
- a.root.position.y=Math.abs(Math.sin(t*6.2))*.025*walk;
+function sphere(parent,r,material,x,y,z){
+const mesh=new T.Mesh(new T.SphereGeometry(r,12,10),material);
+mesh.position.set(x,y,z);
+mesh.castShadow=true;
+parent.add(mesh);
+return mesh;
 }
 
-/* ENVIRONMENT */
+function makeCharacter(name,skin,hair,shirt,pants,style){
+const root=new T.Group();
+scene.add(root);
 
-let world=group(scene);
-let cast=[],particles=[];
+const body=new T.Group();
+root.add(body);
 
-let last=-1;
-let hero,friend,rival,king,weapon;
+// Torso
+box(body,1.05,1.05,.52,shirt,0,2.05,0);
 
-function clear(){
- scene.remove(world);
- world=group(scene);
+// Neck and head
+box(body,.32,.25,.3,skin,0,2.7,0);
+const head=new T.Group();
+head.position.set(0,3.18,0);
+body.add(head);
+box(head,.82,.82,.72,skin,0,0,0);
 
- cast=[];
- particles=[];
+// Hair cap
+box(head,.88,.22,.78,hair,0,.46,-.02);
 
- hero=friend=rival=king=weapon=null;
+// Hair blocks
+if(style==="spiky"){
+box(head,.25,.32,.3,hair,-.28,.55,.05);
+box(head,.28,.36,.3,hair,0,.62,.04);
+box(head,.25,.28,.3,hair,.27,.52,.05);
+box(head,.3,.24,.25,hair,-.38,.32,.25);
+}else{
+box(head,.25,.28,.3,hair,-.3,.55,.02);
+box(head,.25,.3,.3,hair,0,.58,.02);
+box(head,.25,.28,.3,hair,.3,.53,.02);
 }
 
-function actor(coat,hair,x,z,opt={}){
- const a=createPerson(world,coat,hair,opt);
- a.root.position.set(x,0,z);
- cast.push(a);
- return a;
+// Face eyes
+box(head,.10,.12,.035,M.eye,-.19,.04,.37);
+box(head,.10,.12,.035,M.eye,.19,.04,.37);
+box(head,.24,.045,.035,M.eye,0,-.19,.375);
+
+// Eyebrows
+box(head,.17,.045,.04,hair,-.19,.17,.38);
+box(head,.17,.045,.04,hair,.19,.17,.38);
+
+// Outfit details
+box(body,.12,.72,.04,M.red,-.29,2.05,.28);
+box(body,.12,.72,.04,M.red,.29,2.05,.28);
+box(body,.28,.12,.05,M.gold,0,2.1,.3);
+
+// Arms
+const arms=[];
+for(const side of [-1,1]){
+const pivot=new T.Group();
+pivot.position.set(side*.67,2.48,0);
+body.add(pivot);
+box(pivot,.38,.92,.42,shirt,0,-.43,0);
+box(pivot,.34,.28,.37,skin,0,-.99,0);
+arms.push(pivot);
 }
 
-function floor(color=0x25283a){
- const f=new T.Mesh(
-  new T.PlaneGeometry(80,80),
-  material(color)
- );
-
- f.rotation.x=-Math.PI/2;
- f.position.y=-.04;
- f.receiveShadow=true;
- world.add(f);
+// Legs
+const legs=[];
+for(const side of [-1,1]){
+const pivot=new T.Group();
+pivot.position.set(side*.27,1.55,0);
+body.add(pivot);
+box(pivot,.43,1.05,.45,pants,0,-.48,0);
+box(pivot,.46,.27,.65,M.shoe,0,-1.07,.07);
+legs.push(pivot);
 }
 
-function glowDots(color,n){
- for(let i=0;i<n;i++){
-  const p=ell(world,color,
-   Math.sin(i*8.2)*4,
-   .5+(i%7)*.48,
-   -2-Math.cos(i*3.1)*3,
-   .035,.035,.035
-  );
-
-  particles.push(p);
- }
+// Ren headphones
+if(style==="headphones"){
+box(head,.12,.55,.16,M.black,-.47,0,0);
+box(head,.12,.55,.16,M.black,.47,0,0);
+box(head,.65,.09,.14,M.black,0,.52,-.02);
 }
 
-function city(){
- for(let i=0;i<16;i++){
-  const x=(i%8-3.5)*2.2;
-  const z=-7-Math.floor(i/8)*3;
-  const h=3+(i*7%6);
-
-  box(world,0x28334e,
-   x,h/2,z,1.65,h,1.5);
-
-  for(let y=1;y<h;y+=1){
-   box(world,0x8ab7e7,
-    x,y,z+.77,.9,.07,.025);
-  }
- }
+// Leo shoulder detail
+if(style==="armor"){
+box(body,.48,.22,.55,M.black,-.52,2.53,0);
+box(body,.48,.22,.55,M.black,.52,2.53,0);
 }
 
-function weaponFor(a,color){
- const g=group(a.root);
-
- tapered(g,color,
-  [0,.35,.03],
-  [0,1.25,.03],
-  .045,.012);
-
- box(g,0xd5d8e8,
-  0,.28,.03,.28,.045,.05);
-
- return g;
+// Backpack
+if(style==="backpack"){
+box(body,.65,.8,.3,M.black,0,2.15,-.4);
 }
 
-/* SCENE BUILDER */
-
-function build(s){
- clear();
-
- const skies=[
-  0x839cc8,0x292b50,0x54416e,0xffbd9a,
-  0x25283e,0x471e37,0x34264d,0x879cc1
- ];
-
- scene.background=new T.Color(skies[s]);
- scene.fog=new T.Fog(skies[s],22,65);
-
- floor(s===0?0x657b68:0x25283a);
-
- // Scene 1: Kai and Ren
- if(s===0){
-
-  for(let i=-3;i<=3;i++){
-   box(world,0x5d443e,
-    i*3,1,-5,.22,2,.22);
-
-   ell(world,0xd58eb4,
-    i*3,2.3,-5,1.2,.7,.9);
-  }
-
-  hero=actor(
-   C.black,C.black,-.65,0,
-   {
-    eye:0x9d4560,
-    accent:C.red,
-    emblem:C.red,
-    highlight:0x34313e
-   }
-  );
-
-  friend=actor(
-   0xe6e9f2,0xb9c8e2,.7,-.3,
-   {
-    eye:0x6dbde8,
-    trim:0x8796b0,
-    headphones:true,
-    highlight:0xdde5f6
-   }
-  );
- }
-
- // Scene 2: City
- if(s===1){
-  city();
-
-  hero=actor(
-   C.black,C.black,0,0,
-   {
-    eye:0xe34259,
-    accent:C.red,
-    emblem:C.red
-   }
-  );
-
-  king=actor(
-   0x191923,0x29202e,0,-3,
-   {
-    eye:0xe34259,
-    trim:C.gold
-   }
-  );
-
-  glowDots(C.red,30);
- }
-
- // Scene 3: Floating world
- if(s===2){
-  hero=actor(
-   0x171923,0x151722,0,0,
-   {
-    eye:0x9b69ff,
-    accent:0x9b69ff,
-    emblem:0x9b69ff
-   }
-  );
-
-  weapon=weaponFor(hero,0x9b69ff);
-
-  glowDots(0x6e9dff,24);
-
-  for(let i=0;i<4;i++){
-   box(world,0x6a7188,
-    (i-1.5)*2,.4,-5-i,
-    1.5,.8,1.4);
-  }
- }
-
- // Scene 4: Team
- if(s===3){
-  hero=actor(
-   C.black,C.black,-1.1,0,
-   {eye:C.blue,accent:C.red}
-  );
-
-  friend=actor(
-   0xe8eaf2,0xb8c9df,0,0,
-   {eye:0x6ec9ed,headphones:true}
-  );
-
-  rival=actor(
-   0x242b42,0x27202a,1.1,0,
-   {eye:0xeca95b,trim:C.gold}
-  );
-
-  actor(0x25365b,0x263e66,2.5,-1,
-   {eye:0x65baff});
-
-  actor(0x49354c,0x9b775e,-2.5,-1,
-   {eye:0xe8bd6c});
-
-  glowDots(0x8fd8ff,18);
- }
-
- // Scene 5: Rival confrontation
- if(s===4||s===6){
-  hero=actor(
-   C.black,C.black,-.85,0,
-   {eye:0x9b69ff,accent:0x9b69ff}
-  );
-
-  rival=actor(
-   0x1a1b27,0xe4e5ed,.85,-1,
-   {eye:0x4ca9ee,trim:0x4ca9ee}
-  );
-
-  weapon=weaponFor(hero,0x9b69ff);
-
-  glowDots(s===4?0x68baff:C.red,22);
- }
-
- // Scene 6: Dark king
- if(s===5){
-  king=actor(
-   0x191923,0x17151f,0,-2,
-   {eye:C.gold,trim:C.gold,emblem:C.gold}
-  );
-
-  hero=actor(
-   C.black,C.black,-1,1,
-   {eye:C.red,accent:C.red}
-  );
-
-  glowDots(C.red,14);
- }
-
- // Scene 8: Final team
- if(s===7){
-  hero=actor(
-   C.black,C.black,-1,0,
-   {eye:C.blue,accent:C.red}
-  );
-
-  friend=actor(
-   0xe8eaf2,0xb8c9df,0,0,
-   {eye:0x6ec9ed,headphones:true}
-  );
-
-  rival=actor(
-   0x1b1d29,0xe4e5ed,1,0,
-   {eye:C.red,trim:C.red}
-  );
-
-  actor(0x25365b,0x263e66,2.5,-1,
-   {eye:0x65baff});
-
-  glowDots(0xffffff,20);
- }
+return {name,root,body,arms,legs,head};
 }
 
-/* 60-SECOND TIMELINE */
+const kai=makeCharacter("Kai",M.skin,M.hair,M.black,M.pants,"spiky");
+const ren=makeCharacter("Ren",M.skin,M.white,M.white,M.blue,"headphones");
+const leo=makeCharacter("Leo",M.skin2,M.black,M.red,M.pants,"armor");
 
-const ends=[8,16,23,30,38,45,54,60];
+kai.root.position.set(-2,0,0);
+ren.root.position.set(1,0,-1);
+leo.root.position.set(3,0,-2);
 
-window.renderAt=function(t){
+function ground(color=0x202a3c){
+const g=new T.Group();
+scene.add(g);
+box(g,100,.3,100,mat(color),0,-.2,0);
+return g;
+}
+ground();
 
- t=Math.max(0,Math.min(t,59.999));
+// School buildings
+function building(x,z,color){
+const g=new T.Group();
+scene.add(g);
+box(g,9,7,5,mat(color),x,3.3,z);
+for(let i=0;i<4;i++){
+box(g,.9,1.2,.08,mat(0x7ca4c7),x-3+i*2,3.7,z+2.55);
+}
+box(g,10,.3,6,mat(0x303849),x,6.9,z);
+}
+building(-12,-10,0x39485e);
+building(12,-14,0x34435a);
 
- const s=ends.findIndex(e=>t<e);
+// Street lights
+function lamp(x,z){
+const g=new T.Group();scene.add(g);
+const pole=mat(0x333a48);
+box(g,.12,5,.12,pole,x,2.5,z);
+box(g,.8,.12,.2,M.gold,x,5,z);
+const light=new T.PointLight(0xffdca0,2,10);
+light.position.set(x,4.8,z);
+scene.add(light);
+}
+lamp(-6,-2);lamp(7,-3);
 
- if(s!==last){
-  build(s);
-  last=s;
- }
+// Rain particles
+const rainCount=650;
+const rainGeo=new T.BufferGeometry();
+const rainPositions=new Float32Array(rainCount*3);
+for(let i=0;i<rainCount;i++){
+rainPositions[i*3]=(Math.random()-.5)*35;
+rainPositions[i*3+1]=Math.random()*16;
+rainPositions[i*3+2]=(Math.random()-.5)*30;
+}
+rainGeo.setAttribute('position',new T.BufferAttribute(rainPositions,3));
+const rain=new T.Points(rainGeo,new T.PointsMaterial({
+color:0x8bb9e8,size:.055,transparent:true,opacity:.7
+}));
+scene.add(rain);
 
- const start=s?ends[s-1]:0;
- const u=t-start;
- const progress=u/(ends[s]-start);
+// Red cube
+const cubeGroup=new T.Group();
+scene.add(cubeGroup);
+const cubeMat=new T.MeshStandardMaterial({
+color:0x9d071e,emissive:0x650014,emissiveIntensity:1.5,
+metalness:.4,roughness:.25
+});
+const cube=box(cubeGroup,1.6,1.6,1.6,cubeMat,0,0,0);
+const cubeEdges=new T.LineSegments(
+new T.EdgesGeometry(new T.BoxGeometry(1.7,1.7,1.7)),
+new T.LineBasicMaterial({color:0xff4b65})
+);
+cubeGroup.add(cubeEdges);
+cubeGroup.position.set(0,2,0);
 
- for(const a of cast){
-  pose(a,u,s===0?1:.25);
- }
+// Energy veins around cube
+const energy=[];
+for(let i=0;i<14;i++){
+const points=[];
+let x=(Math.random()-.5)*4;
+let y=(Math.random()-.5)*4;
+let z=(Math.random()-.5)*4;
+points.push(new T.Vector3(x,y,z));
+for(let j=0;j<4;j++){
+x+=(Math.random()-.5)*1.2;
+y+=(Math.random()-.5)*1.2;
+z+=(Math.random()-.5)*1.2;
+points.push(new T.Vector3(x,y,z));
+}
+const line=new T.Line(
+new T.BufferGeometry().setFromPoints(points),
+new T.LineBasicMaterial({color:0xff173d,transparent:true,opacity:.9})
+);
+cubeGroup.add(line);
+energy.push(line);
+}
 
- if(s===0){
-  hero.root.position.z=friend.root.position.z=-2+u*.42;
- }
+// Floating islands
+const islands=[];
+for(let i=0;i<6;i++){
+const g=new T.Group();
+scene.add(g);
+const rock=box(g,3.5,.8,3.2,mat(0x39445b),0,0,0);
+rock.rotation.y=Math.random();
+box(g,2.5,.25,2.3,mat(0x49634c),0,.5,0);
+g.position.set((i-2.5)*5,3+Math.random()*4,-8-Math.random()*7);
+islands.push(g);
+}
 
- if(s===1&&hero){
-  hero.arms[1].rotation.x=-1.0;
- }
+// Glitch monster
+const monster=new T.Group();
+scene.add(monster);
+const monsterMat=new T.MeshStandardMaterial({
+color:0x160e29,emissive:0x2b063d,emissiveIntensity:1
+});
+box(monster,2.2,3.8,1.1,monsterMat,0,2,0);
+box(monster,2.8,.5,1.3,monsterMat,0,3.9,0);
+box(monster,.65,.65,.2,M.glow,-.55,2.6,.58);
+box(monster,.65,.65,.2,M.glow,.55,2.6,.58);
+for(let i=0;i<5;i++){
+box(monster,.3,1.2,.3,monsterMat,(i-2)*.55,4.4,0);
+}
+monster.position.set(8,0,-10);
 
- if((s===2||s===4||s===6)&&weapon){
-  weapon.rotation.z=Math.sin(u*4.5)*.65;
-  hero.arms[1].rotation.x=-.9+Math.sin(u*4.5)*.35;
- }
+// Floating particles
+const particleCount=180;
+const pGeo=new T.BufferGeometry();
+const pPos=new Float32Array(particleCount*3);
+for(let i=0;i<particleCount;i++){
+pPos[i*3]=(Math.random()-.5)*24;
+pPos[i*3+1]=Math.random()*12;
+pPos[i*3+2]=(Math.random()-.5)*22;
+}
+pGeo.setAttribute('position',new T.BufferAttribute(pPos,3));
+const particles=new T.Points(pGeo,new T.PointsMaterial({
+color:0xff435e,size:.09,transparent:true,opacity:.75
+}));
+scene.add(particles);
 
- if(s===3&&hero&&friend){
-  hero.arms[1].rotation.z=.65;
-  friend.arms[0].rotation.z=-.65;
- }
+// Camera helpers
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+function smooth(a,b,t){
+t=Math.max(0,Math.min(1,(t-a)/(b-a)));
+return t*t*(3-2*t);
+}
+function mix(a,b,t){return a+(b-a)*t;}
 
- if(s===6&&progress>.7){
-  hero.root.position.x=-.45;
-  rival.root.position.x=.45;
- }
+function cameraShot(t){
+let x=0,y=5,z=15;
+let tx=0,ty=2,tz=0;
 
- for(let i=0;i<particles.length;i++){
-  particles[i].position.y=
-   .5+(i%7)*.48+Math.sin(u*2+i)*.16;
- }
+if(t<8){
+x=mix(-7,-2,t/8);y=4.5;z=13;
+tx=-1;ty=2;tz=0;
+}else if(t<16){
+x=mix(4,-3,(t-8)/8);y=4;z=12;
+tx=0;ty=2;tz=0;
+}else if(t<25){
+x=0;y=4;z=10;
+tx=0;ty=2;tz=0;
+}else if(t<35){
+x=mix(5,0,(t-25)/10);y=5;z=10;
+tx=0;ty=2;tz=0;
+}else if(t<47){
+x=7;y=7;z=15;
+tx=0;ty=3;tz=-5;
+}else{
+x=mix(8,0,(t-47)/13);y=5;z=13;
+tx=0;ty=2.5;tz=-5;
+}
 
- const close=s===0||s===3||s===7;
- const dist=close?7.4:(s===5?6.2:8.5);
- const angle=.22+progress*.68;
+camera.position.set(x,y,z);
+camera.lookAt(tx,ty,tz);
+}
 
- camera.position.set(
-  Math.sin(angle)*dist,
-  close?2.45:2.8,
-  Math.cos(angle)*dist+1.2
- );
+// Animation
+function animateCharacter(c,t,walking=true){
+const speed=walking?8:2;
+const swing=walking?Math.sin(t*speed)*.65:Math.sin(t*speed)*.04;
+c.legs[0].rotation.x=swing;
+c.legs[1].rotation.x=-swing;
+c.arms[0].rotation.x=-swing*.75;
+c.arms[1].rotation.x=swing*.75;
+c.body.position.y=walking?Math.abs(Math.sin(t*speed*2))*.06:Math.sin(t*2)*.025;
+c.root.rotation.y=Math.sin(t*.6)*.05;
+}
 
- camera.lookAt(0,1.25,-.55);
+// Scene timeline
+function update(t){
+t=Math.max(0,Math.min(60,t));
+cameraShot(t);
 
- renderer.render(scene,camera);
-};
+const normal=1-smooth(7,10,t);
+const rainOn=smooth(8,12,t)*(1-smooth(23,27,t));
+const cubeOn=smooth(22,25,t)*(1-smooth(36,39,t));
+const islandOn=smooth(35,39,t);
+const monsterOn=smooth(45,49,t);
 
-window.renderAt(0);
+kai.root.visible=true;
+ren.root.visible=true;
+leo.root.visible=t>5;
+
+kai.root.position.x=
+t<12?mix(-5,-1,smooth(0,12,t)):
+t<24?mix(-1,0,smooth(12,24,t)):
+t<38?-2:
+mix(-2,1,smooth(38,60,t));
+
+ren.root.position.x=
+t<12?mix(4,1,smooth(0,12,t)):
+t<24?1:
+t<40?2:
+mix(2,-1,smooth(40,60,t));
+
+leo.root.position.x=3+Math.sin(t*.5)*.5;
+
+animateCharacter(kai,t,t<16||t>39);
+animateCharacter(ren,t+1,t<16||t>39);
+animateCharacter(leo,t+2,t>10&&t<18);
+
+if(t<8){
+scene.background.set(0x91b5d3);
+scene.fog.color.set(0x91b5d3);
+}else if(t<22){
+scene.background.set(0x101827);
+scene.fog.color.set(0x101827);
+}else{
+scene.background.set(0x090c19);
+scene.fog.color.set(0x090c19);
+}
+
+rain.visible=rainOn>.05;
+const rp=rain.geometry.attributes.position.array;
+for(let i=0;i<rainCount;i++){
+rp[i*3+1]-=.24;
+if(rp[i*3+1]<0)rp[i*3+1]=16;
+}
+rain.geometry.attributes.position.needsUpdate=true;
+
+cubeGroup.visible=cubeOn>.05;
+cubeGroup.rotation.y=t*.5;
+cubeGroup.rotation.x=Math.sin(t)*.12;
+cubeGroup.position.y=2+Math.sin(t*2)*.25;
+cubeGroup.scale.setScalar(.5+cubeOn*.5);
+redLight.intensity=cubeOn*5;
+
+islands.forEach((g,i)=>{
+g.visible=islandOn>.05;
+g.position.y=4+Math.sin(t+i)*.35;
+g.rotation.y=t*.08+i;
+});
+
+monster.visible=monsterOn>.05;
+monster.position.x=mix(9,1,monsterOn);
+monster.position.z=-10;
+monster.rotation.y=Math.sin(t*2)*.08;
+monster.scale.setScalar(.8+monsterOn*.2);
+
+particles.visible=t>20;
+particles.rotation.y=t*.025;
+
+if(t>22&&t<39){
+kai.root.rotation.y=Math.sin(t)*.15;
+ren.root.rotation.y=-.3;
+}
+
+if(t>45){
+kai.root.rotation.y=.3;
+ren.root.rotation.y=.2;
+}
+
+renderer.render(scene,camera);
+}
+
+window.renderAt=(t)=>update(t);
+update(0);
 
 </script>
 </body>
