@@ -1,115 +1,51 @@
 <!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<style>
-html, body {
-  margin: 0;
-  overflow: hidden;
-  background: #111;
-}
-canvas {
-  display: block;
-}
-</style>
-</head>
-<body>
-
+<html><head><meta charset="UTF-8"><style>html,body{margin:0;overflow:hidden;background:#111}canvas{display:block}</style></head><body>
 <script type="module">
-import * as THREE from './node_modules/three/build/three.module.js';
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b8e0);
-scene.fog = new THREE.Fog(0x87b8e0, 20, 65);
-
-const camera = new THREE.PerspectiveCamera(
-  45, 1280 / 720, 0.1, 100
-);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  preserveDrawingBuffer: true
-});
-
-renderer.setSize(1280, 720);
-document.body.appendChild(renderer.domElement);
-
-function box(parent, color, x, y, z, w, h, d) {
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({color})
-  );
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
+import * as T from './node_modules/three/build/three.module.js';
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(45,16/9,.1,160);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(1280,720);document.body.appendChild(renderer.domElement);
+const hemi=new T.HemisphereLight(0xffffff,0x555577,2);scene.add(hemi);
+const sun=new T.DirectionalLight(0xffffff,2.4);sun.position.set(5,12,8);scene.add(sun);
+const mats=new Map();
+function mat(c){if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c}));return mats.get(c)}
+const cube=new T.BoxGeometry(1,1,1), ball=new T.IcosahedronGeometry(1,1);
+function shape(p,g,c,x,y,z,a,b,d){let m=new T.Mesh(g,mat(c));p.add(m);m.position.set(x,y,z);m.scale.set(a,b,d);return m}
+function box(p,c,x,y,z,a,b,d){return shape(p,cube,c,x,y,z,a,b,d)}
+function rock(p,c,x,y,z,a,b,d){return shape(p,ball,c,x,y,z,a,b,d)}
+function group(p){let g=new T.Group();p.add(g);return g}
+const black=0x191925,skin=0xe8b28d,purple=0xa15cff,red=0xff333f,blue=0x39baff,gold=0xffcb54,white=0xf0f1ff;
+function person(p,coat,hair){let g=group(p);box(g,coat,0,1.12,0,.65,.72,.38);box(g,skin,0,1.68,0,.52,.48,.48);box(g,hair,0,1.94,-.02,.59,.2,.53);box(g,hair,-.21,1.78,.18,.17,.24,.15);box(g,black,-.13,1.69,.25,.07,.07,.03);box(g,black,.13,1.69,.25,.07,.07,.03);
+let arms=[],legs=[];for(let s of [-1,1]){let a=group(g);a.position.set(s*.43,1.43,0);box(a,coat,0,-.25,0,.2,.5,.25);box(a,skin,0,-.53,0,.18,.15,.2);arms.push(a);let l=group(g);l.position.set(s*.18,.77,0);box(l,0x29304a,0,-.32,0,.25,.64,.29);box(l,black,0,-.69,.06,.26,.14,.4);legs.push(l)}return {g,arms,legs}}
+function pose(h,t,walk=1){let w=Math.sin(t*7)*.55*walk;h.arms[0].rotation.x=w;h.arms[1].rotation.x=-w;h.legs[0].rotation.x=-w;h.legs[1].rotation.x=w}
+function tree(p,x,z){box(p,0x73503b,x,.65,z,.3,1.3,.3);rock(p,0xf5a9c9,x,1.7,z,1.1,.8,1.1)}
+function city(p){for(let i=0;i<18;i++){let x=(i%6-2.5)*2.4,z=-5-Math.floor(i/6)*3,h=2+(i*7%9)*.55;box(p,0x526581,x,h/2,z,1.7,h,1.7);for(let j=1;j<h;j+=1)box(p,0xf3cf83,x,j,z+.86,1.1,.12,.02)}}
+function island(p,x,y,z){box(p,0x776650,x,y-.3,z,4,.6,3);box(p,0x619952,x,y+.03,z,4,.12,3)}
+function sword(p,c){let g=group(p);box(g,c,0,.45,0,.13,.9,.13);box(g,gold,0,0,0,.4,.1,.13);return g}
+function crown(p){let g=group(p);box(g,gold,0,0,0,.6,.16,.5);for(let i=-1;i<=1;i++)box(g,gold,i*.22,.18,0,.1,.25,.45);return g}
+let world=group(scene),cast=[],effects=[],last=-1,hero,friend,rival,king,blade;
+function clear(){scene.remove(world);world=group(scene);cast=[];effects=[];hero=friend=rival=king=blade=null}
+function actor(c,h,x,z){let a=person(world,c,h);a.g.position.set(x,0,z);cast.push(a);return a}
+function particles(c,n){for(let i=0;i<n;i++){let m=rock(world,c,Math.sin(i*12.3)*3,1+(i%6)*.5,Math.cos(i*4.1)*2,.08,.08,.08);effects.push(m)}}
+function build(s){clear();let bg=[0x91c8ee,0x614b87,0x7466a0,0xffb878,0x272954,0x541c32,0x522b61,0x8ecdf4][s];scene.background=new T.Color(bg);scene.fog=new T.Fog(bg,35,100);sun.color.setHex(s===1||s===5||s===6?0xff7777:0xffffff);
+if(s===0){box(world,0x729c64,0,-.15,0,30,.2,35);box(world,0x888995,0,-.01,0,4,.1,30);for(let i=-4;i<=4;i++){tree(world,-3,i*3);tree(world,3,i*3)}hero=actor(black,black,-.6,0);friend=actor(white,black,.6,-.3)}
+if(s===1){city(world);box(world,0x555264,0,-.15,0,22,.2,20);box(world,red,0,5,-4,2.4,2.4,.15);hero=actor(black,black,0,0);particles(red,25);king=actor(black,black,0,-3);let c=crown(king.g);c.position.y=2.1}
+if(s===2){island(world,0,0,0);island(world,-4,1,-5);island(world,4,2,-8);hero=actor(black,black,0,0);blade=sword(hero.g,purple);blade.position.set(.5,1,0);for(let i=0;i<3;i++){let g=group(world);g.position.set((i-1)*2,0,-4);box(g,0x77788c,0,1,0,1.2,2,1);box(g,0x9999aa,0,2.2,0,.9,.7,.9)}particles(blue,12)}
+if(s===3){island(world,0,0,0);hero=actor(black,black,-1,0);friend=actor(white,black,0,0);actor(gold,blue,1,0);actor(blue,blue,2,0);actor(gold,0xeac071,-2,0);actor(white,black,3,0);box(world,blue,0,2.5,-2,.65,.65,.65)}
+if(s===4){box(world,0x66667c,0,-.12,0,4,.2,16);hero=actor(black,black,-1,0);rival=actor(black,white,1,0);blade=sword(hero.g,purple);blade.position.set(.5,1,0);let b=sword(rival.g,blue);b.position.set(-.5,1,0);rock(world,white,0,7,-12,3,3,3);particles(purple,18)}
+if(s===5){box(world,0x4c2738,0,-.15,0,20,.2,20);box(world,0x54283a,0,2,-5,12,4,.6);box(world,0x321e2a,0,.5,-3,2,1,1);hero=actor(black,black,-1,1);king=actor(black,black,0,-2.8);let c=crown(king.g);c.position.y=2.1;particles(red,10)}
+if(s===6){box(world,0x4c4056,0,-.15,0,18,.2,18);hero=actor(black,black,-1,0);king=actor(black,black,1,0);blade=sword(hero.g,purple);blade.position.set(.5,1,0);let c=crown(king.g);c.position.y=2.1;particles(red,20);particles(purple,20)}
+if(s===7){island(world,0,0,0);tree(world,-3,-1);hero=actor(black,black,-1,0);friend=actor(white,black,0,0);rival=actor(black,white,1,0);actor(blue,blue,2,0);actor(gold,0xeac071,-2,0);particles(white,12)}
 }
-
-scene.add(new THREE.HemisphereLight(
-  0xffffff, 0x556677, 2
-));
-
-const sun = new THREE.DirectionalLight(0xffffff, 2.5);
-sun.position.set(5, 10, 6);
-scene.add(sun);
-
-box(scene, 0x448844, 0, -0.2, 0, 100, 0.3, 100);
-box(scene, 0x888888, 0, 0, 0, 5, 0.1, 70);
-
-for (let i = -12; i <= 12; i++) {
-  const z = i * 2.5;
-  box(scene, 0x795035, -5, 0.6, z, 0.4, 1.2, 0.4);
-  box(scene, 0x23783b, -5, 1.8, z, 1.8, 1.6, 1.8);
-  box(scene, 0x795035, 5, 0.6, z, 0.4, 1.2, 0.4);
-  box(scene, 0x23783b, 5, 1.8, z, 1.8, 1.6, 1.8);
-}
-
-const hero = new THREE.Group();
-scene.add(hero);
-
-box(hero, 0x222222, 0, 1.8, 0, 0.65, 0.25, 0.55);
-box(hero, 0xe8b28d, 0, 1.55, 0, 0.6, 0.5, 0.5);
-box(hero, 0x2464cf, 0, 1.0, 0, 0.7, 0.65, 0.4);
-
-const leftArm = new THREE.Group();
-const rightArm = new THREE.Group();
-const leftLeg = new THREE.Group();
-const rightLeg = new THREE.Group();
-
-hero.add(leftArm, rightArm, leftLeg, rightLeg);
-
-leftArm.position.set(-0.47, 1.25, 0);
-rightArm.position.set(0.47, 1.25, 0);
-leftLeg.position.set(-0.2, 0.7, 0);
-rightLeg.position.set(0.2, 0.7, 0);
-
-box(leftArm, 0xe8b28d, 0, -0.28, 0, 0.22, 0.56, 0.25);
-box(rightArm, 0xe8b28d, 0, -0.28, 0, 0.22, 0.56, 0.25);
-box(leftLeg, 0x243455, 0, -0.33, 0, 0.28, 0.66, 0.3);
-box(rightLeg, 0x243455, 0, -0.33, 0, 0.28, 0.66, 0.3);
-
-window.renderAt = function(t) {
-  const walk = Math.sin(t * 8);
-
-  hero.position.set(0, 0.05, -t * 1.4);
-  hero.rotation.y = Math.PI;
-
-  leftArm.rotation.x = walk * 0.65;
-  rightArm.rotation.x = -walk * 0.65;
-  leftLeg.rotation.x = -walk * 0.6;
-  rightLeg.rotation.x = walk * 0.6;
-
-  camera.position.set(
-    3 * Math.cos(t * 0.5),
-    2.2,
-    hero.position.z + 5
-  );
-
-  camera.lookAt(0, 1, hero.position.z);
-  renderer.render(scene, camera);
-};
-
-window.renderAt(0);
-</script>
-
-</body>
-</html>
+const ends=[8,16,23,30,38,45,54,60];
+window.renderAt=function(t){t=Math.max(0,Math.min(t,59.999));let s=ends.findIndex(e=>t<e);if(s!==last){build(s);last=s}let start=s?ends[s-1]:0,u=t-start,progress=u/(ends[s]-start);
+for(let a of cast)pose(a,u,s===0?1:.35);
+if(s===0){hero.g.position.z=friend.g.position.z=-2+u*.45;}
+if(s===1){hero.arms[1].rotation.x=-1.1;for(let i=0;i<effects.length;i++)effects[i].position.y=4-((u*1.5+i*.3)%4);}
+if(s===2||s===4||s===6){if(blade)blade.rotation.z=Math.sin(u*5)*.9;if(hero)hero.arms[1].rotation.x=-1+Math.sin(u*5)*.6;if(rival)rival.arms[0].rotation.x=-1-Math.sin(u*5)*.5;}
+if(s===3){hero.arms[1].rotation.z=.8;friend.arms[0].rotation.z=-.8;}
+if(s===6&&progress>.7){hero.arms[1].rotation.x=-.4;hero.g.position.x=-.4;king.g.position.x=.4;}
+for(let i=0;i<effects.length;i++){effects[i].rotation.y=u+i;}
+let angle=.35+progress*1.05;let dist=s===5?4.5-progress:6;camera.position.set(Math.sin(angle)*dist,2.1+Math.sin(progress*Math.PI)*.6,Math.cos(angle)*dist);camera.lookAt(0,1.1,-.5);renderer.render(scene,camera);
+};window.renderAt(0);
+</script></body></html>
