@@ -8,7 +8,7 @@ import http from "http";
 const WIDTH = 720;
 const HEIGHT = 1280;
 const FPS = 12;
-const DURATION = 60;
+const DURATION = 10;
 const TOTAL = FPS * DURATION;
 
 fs.mkdirSync("output", { recursive: true });
