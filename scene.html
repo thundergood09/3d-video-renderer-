@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
 <style>
-html,body{margin:0;overflow:hidden;background:#87ceeb}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc9f2}
 canvas{display:block}
 </style>
 </head>
@@ -13,179 +12,184 @@ canvas{display:block}
 import * as T from './node_modules/three/build/three.module.js';
 
 const scene=new T.Scene();
-scene.background=new T.Color(0x9edcff);
-scene.fog=new T.Fog(0x9edcff,30,90);
-
-const camera=new T.PerspectiveCamera(45,9/16,.1,150);
-const renderer=new T.WebGLRenderer({
- antialias:true,preserveDrawingBuffer:true
-});
+scene.background=new T.Color(0x8fc9f2);
+scene.fog=new T.Fog(0x8fc9f2,35,95);
+const camera=new T.PerspectiveCamera(38,720/1280,.1,150);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(720,1280);
-renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.outputColorSpace=T.SRGBColorSpace;
+renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new T.HemisphereLight(0xffffff,0x7893a3,2.2));
-const sun=new T.DirectionalLight(0xfff1d7,2.5);
-sun.position.set(-8,16,10);
-sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
-scene.add(sun);
+scene.add(new T.HemisphereLight(0xe8f6ff,0x52704b,2));
+const sun=new T.DirectionalLight(0xfff0d7,2.6);
+sun.position.set(-10,18,12);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);scene.add(sun);
 
 const mats=new Map();
 function mat(c){
- if(!mats.has(c))
-  mats.set(c,new T.MeshStandardMaterial({color:c}));
+ if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.82}));
  return mats.get(c);
 }
-
-const unit=new T.BoxGeometry(1,1,1);
-
-function box(parent,x,y,z,w,h,d,c){
- const m=new T.Mesh(unit,mat(c));
- m.position.set(x,y,z);
- m.scale.set(w,h,d);
- m.castShadow=true;
- m.receiveShadow=true;
- parent.add(m);
- return m;
+const cube=new T.BoxGeometry(1,1,1);
+function box(p,x,y,z,w,h,d,c){
+ const m=new T.Mesh(cube,mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);
+ m.castShadow=true;m.receiveShadow=true;p.add(m);return m;
+}
+function ball(p,x,y,z,s,c){
+ const m=new T.Mesh(new T.SphereGeometry(1,16,12),mat(c));
+ m.position.set(x,y,z);m.scale.set(s,s,s);m.castShadow=true;p.add(m);return m;
 }
 
-// Ground and pond
-box(scene,0,-.35,0,100,.5,100,0x65b950);
-box(scene,0,-.04,3,12,.12,13,0x35b8e0);
+// Backyard and swimming pool
+box(scene,0,-.35,-2,90,.6,90,0x63a94c);
+box(scene,0,-.02,8,15,.18,11,0x9b9b9b);
+const water=box(scene,0,.08,8,13.9,.12,9.9,0x39b9d7);
+water.material=new T.MeshStandardMaterial({color:0x49c8e8,transparent:true,opacity:.8,roughness:.2});
+for(const x of [-7.1,7.1])box(scene,x,.24,8,.22,.28,10.2,0xe7e5dc);
+for(const z of [2.9,13.1])box(scene,0,.24,z,14.4,.28,.22,0xe7e5dc);
 
-const ripples=[];
-for(let i=0;i<14;i++){
- const ring=new T.Mesh(
-  new T.RingGeometry(.32,.35,32),
-  new T.MeshBasicMaterial({
-   color:0xb5f4ff,transparent:true,opacity:.55,
-   side:T.DoubleSide
-  })
- );
- ring.rotation.x=-Math.PI/2;
- ring.position.set(
-  -5+(i*1.73)%10,.035,-2+(i*2.31)%11
- );
- scene.add(ring);
- ripples.push(ring);
+// House facade, windows and door
+box(scene,-1,3,-12,18,6,1.2,0xe9e4d7);
+box(scene,-1,6.15,-12,19,.35,1.6,0x354b65);
+box(scene,-9.7,2.7,-12,1.4,5.4,1.3,0x9e302c);
+box(scene,7.7,2.7,-12,1.4,5.4,1.3,0x9e302c);
+for(const x of [-6,0,5]){
+ box(scene,x,3.4,-11.32,2.2,2.7,.12,0x5a9fc3);
+ box(scene,x,3.4,-11.22,.12,2.8,.1,0xe9e4d7);
+ box(scene,x,3.4,-11.2,2.3,.12,.1,0xe9e4d7);
 }
+box(scene,-1,1.45,-11.25,2.1,2.9,.18,0x764a34);
+box(scene,-1,1.45,-11.12,1.7,2.55,.08,0x9a6748);
+ball(scene,-.35,1.45,-11.02,.09,0xf0c65b);
 
-// Wooden dock
+// Trees and garden fence
 for(let i=0;i<12;i++){
- box(scene,0,.22,-3+i*.48,2,.18,.44,
-  i%2?0xa76a39:0xb87a45);
+ const x=-18+i*3.3,z=-17-(i%3)*2.8;
+ box(scene,x,1.5,z,.45,3,.45,0x79502f);
+ const crown=ball(scene,x,4,z,1.45,i%2?0x388d45:0x439b4c);
+ crown.scale.set(1.35,1.25,1.3);
 }
-for(const x of [-.85,.85]){
- for(const z of [-2.8,2.1]){
-  box(scene,x,.02,z,.18,.8,.18,0x714522);
- }
+for(let i=0;i<15;i++)box(scene,-18+i*2.5,.7,16,.22,1.4,.22,0x8b603a);
+box(scene,0,1.25,16,38,.15,.18,0xe4dfd0);
+
+// Float rings and yard prop
+for(let i=0;i<5;i++){
+ const ring=new T.Mesh(new T.TorusGeometry(.65,.16,8,24),mat(i%2?0xf3d6d0:0xf4a3ba));
+ ring.position.set(-5+i*2.5,.45,10.5);ring.rotation.x=Math.PI/2;scene.add(ring);
 }
+box(scene,-9,.65,5,1.1,1.3,1.1,0xf3e6d3);
 
-// Barn
-box(scene,-2.7,1.7,-10,5,3.4,4,0xc83c35);
-box(scene,-2.7,3.5,-10,5.5,.3,4.5,0x76332c);
-box(scene,-2.7,1.25,-7.96,1.8,2.5,.12,0xf2e5cf);
-box(scene,-2.7,1.2,-7.86,1.4,2.3,.12,0x783b30);
-
-const roof1=box(scene,-4,4,-10,3,.25,4.7,0x73362f);
-roof1.rotation.z=.35;
-const roof2=box(scene,-1.4,4,-10,3,.25,4.7,0x73362f);
-roof2.rotation.z=-.35;
-
-// House
-box(scene,4,1.4,-11,4,2.8,3.5,0xf4ead5);
-box(scene,4,2.9,-11,4.5,.35,4,0x566d89);
-box(scene,4,1,-9.2,.9,2,.1,0x84583c);
-box(scene,5.3,1.7,-9.2,.8,.8,.1,0x71c5ed);
-
-// Trees
-for(let i=0;i<10;i++){
- const x=-13+i*2.8;
- const z=-15-(i%3)*2;
- box(scene,x,.8,z,.35,1.6,.35,0x79502e);
- box(scene,x,2,z,1.8,1.8,1.8,0x399c4a);
- box(scene,x,2.9,z,1.2,.7,1.2,0x50b85c);
-}
-
-// Blocky character
-function character(x,z,shirt,hair,skin){
- const g=new T.Group();
- scene.add(g);
- g.position.set(x,0,z);
-
- box(g,0,1.25,0,.88,1.05,.48,shirt);
- const head=new T.Group();
- g.add(head);
- head.position.y=2.12;
-
- box(head,0,0,0,.76,.76,.76,skin);
- box(head,0,.4,0,.83,.22,.83,hair);
- box(head,0,.12,-.34,.8,.5,.15,hair);
-
- for(const ex of [-.17,.17]){
-  box(head,ex,.06,.389,.09,.13,.025,0x191919);
-  box(head,ex,.2,.39,.18,.045,.03,hair);
- }
- const mouth=box(head,0,-.2,.391,.2,.045,.03,0x492d29);
-
- const arms=[];
- const legs=[];
- for(const s of [-1,1]){
-  const arm=new T.Group();
-  arm.position.set(s*.56,1.7,0);
-  g.add(arm);
-  box(arm,0,-.25,0,.25,.5,.4,shirt);
-  box(arm,0,-.65,0,.23,.32,.32,skin);
-  arms.push(arm);
-
-  const leg=new T.Group();
-  leg.position.set(s*.23,.76,0);
-  g.add(leg);
-  box(leg,0,-.36,0,.36,.72,.4,0x293e68);
-  box(leg,0,-.7,.08,.38,.16,.57,0x222733);
-  legs.push(leg);
- }
- return {g,head,arms,legs,mouth};
-}
-
-const a=character(-1.3,2,0x297bea,0x211a18,0xffc58f);
-const b=character(1.3,1,0xe94b64,0x593322,0xffcfaa);
-
-window.renderAt=(t)=>{
- const s=Math.min(t,10);
-
- a.g.position.y=.02*Math.sin(s*3);
- b.g.position.y=.02*Math.sin(s*3+1);
-
- a.head.rotation.y=.35*Math.sin(s*1.3);
- b.head.rotation.y=-.3*Math.sin(s*1.3);
- a.arms[0].rotation.x=.3*Math.sin(s*2);
- a.arms[1].rotation.z=.2+.15*Math.sin(s*2);
- b.arms[0].rotation.x=.3*Math.sin(s*2+1);
- b.arms[1].rotation.z=-.2;
- a.mouth.scale.y=.04+.04*Math.abs(Math.sin(s*5));
- b.mouth.scale.y=.04+.03*Math.abs(Math.sin(s*3));
-
- ripples.forEach((r,i)=>{
-  const k=1+.25*Math.sin(s*1.8+i);
-  r.scale.set(k,k,k);
- });
-
- if(s<3){
-  camera.position.set(0,5,12);
-  camera.lookAt(0,1.3,0);
- }else if(s<7){
-  camera.position.set(-2,3.2,7);
-  camera.lookAt(-.5,1.6,1.5);
+// Blocky Roblox character
+function character(cfg){
+ const root=new T.Group();scene.add(root);
+ box(root,0,1.65,0,.95,1.05,.48,cfg.shirt);
+ const head=new T.Group();head.position.set(0,2.55,0);root.add(head);
+ box(head,0,0,0,.82,.82,.72,cfg.skin);
+ if(cfg.hairStyle==="long"){
+  box(head,0,.39,-.05,.94,.25,.88,cfg.hair);
+  box(head,-.43,-.2,-.02,.18,.95,.65,cfg.hair);
+  box(head,.43,-.2,-.02,.18,.95,.65,cfg.hair);
+  box(head,0,.32,.36,.82,.24,.22,cfg.hair);
  }else{
-  camera.position.set(2,3.5,7);
-  camera.lookAt(.5,1.6,1);
+  box(head,0,.4,-.02,.9,.22,.82,cfg.hair);
+  if(cfg.hairStyle==="spiky"){
+   for(let i=0;i<5;i++){
+    const sp=box(head,-.34+i*.17,.62,-.04,.18,.38,.2,cfg.hair);
+    sp.rotation.z=(i-2)*-.13;
+   }
+  }else box(head,0,.2,.34,.84,.25,.2,cfg.hair);
  }
+ for(const ex of [-.19,.19]){
+  box(head,ex,.03,.369,.095,.13,.035,0x24252a);
+  if(cfg.face==="sad"){
+   const brow=box(head,ex,.19,.38,.2,.045,.035,cfg.hair);
+   brow.rotation.z=ex<0?-.2:.2;
+  }
+ }
+ const mouth=box(head,0,-.2,.376,.2,.045,.035,cfg.face==="sad"?0x6b2932:0x382b29);
+ const arms=[],legs=[];
+ for(const side of [-1,1]){
+  const arm=new T.Group();arm.position.set(side*.61,2,0);root.add(arm);
+  box(arm,0,-.34,0,.28,.68,.42,cfg.shirt);
+  box(arm,0,-.77,.01,.26,.22,.34,cfg.skin);arms.push(arm);
+  const leg=new T.Group();leg.position.set(side*.25,1.08,0);root.add(leg);
+  box(leg,0,-.43,0,.38,.86,.43,cfg.pants);
+  box(leg,0,-.91,.09,.4,.18,.58,0x262b35);legs.push(leg);
+ }
+ if(cfg.female)box(root,0,1.12,0,1.02,.35,.56,cfg.shirt);
+ return {root,head,arms,legs,mouth};
+}
+const girl=character({shirt:0xf4a9c0,pants:0xf1eee9,skin:0xffd5c1,hair:0xf0e5d6,hairStyle:"long",female:true,face:"sad"});
+const man=character({shirt:0x151a22,pants:0x171b25,skin:0xffc99e,hair:0xd6c19a,hairStyle:"spiky",face:"angry"});
+const friend=character({shirt:0xeee9df,pants:0x30343c,skin:0xe4b18d,hair:0x514038,hairStyle:"short",face:"neutral"});
+const redGirl=character({shirt:0xb71e2d,pants:0x252a35,skin:0xffc5a5,hair:0xa51e26,hairStyle:"long",female:true,face:"sad"});
+const granny=character({shirt:0x6d513f,pants:0x463b35,skin:0xe6bfa2,hair:0x8b8c91,hairStyle:"long",face:"neutral"});
+girl.root.position.set(-2,0,2.2);man.root.position.set(3,0,1);
+friend.root.position.set(6,0,-1);redGirl.root.position.set(-5,0,5.5);
+granny.root.position.set(10,0,-3);
+
+// Toilet prop, visible in later reference shots
+const toilet=new T.Group();scene.add(toilet);toilet.position.set(10,0,-1.3);
+box(toilet,0,.8,0,1.05,1.4,1.05,0xf3f3ed);
+box(toilet,0,1.55,-.08,1.18,.18,1.22,0xffffff);
+box(toilet,0,1.68,.12,.7,.08,.7,0xe8e8e4);
+
+// Pool ripples
+const ripples=[];
+for(let i=0;i<8;i++){
+ const r=new T.Mesh(new T.RingGeometry(.22,.28,28),new T.MeshBasicMaterial({color:0xd5fbff,transparent:true,opacity:.48,side:T.DoubleSide}));
+ r.rotation.x=-Math.PI/2;r.position.set(-5+(i%4)*3.2,.23,5+Math.floor(i/4)*4);
+ scene.add(r);ripples.push(r);
+}
+function smooth(a,b,x){const q=T.MathUtils.clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);}
+function aim(pos,target){camera.position.set(...pos);camera.lookAt(...target);}
+function animateChar(c,t,p){
+ c.root.position.y=.025*Math.sin(t*4+p);
+ c.head.rotation.y=.12*Math.sin(t*1.8+p);
+ c.legs[0].rotation.x=.08*Math.sin(t*5+p);
+ c.legs[1].rotation.x=-.08*Math.sin(t*5+p);
+ c.arms[0].rotation.x=.12*Math.sin(t*4+p);
+ c.arms[1].rotation.x=-.12*Math.sin(t*4+p);
+}
+window.renderAt=(t)=>{
+ const s=Math.max(0,Math.min(t,10));
+ animateChar(girl,s,0);animateChar(man,s,1);animateChar(friend,s,2);
+ animateChar(redGirl,s,3);animateChar(granny,s,4);
+ if(s<2.35){
+  girl.root.position.set(-2,0,2.2);
+  girl.head.rotation.x=.04*Math.sin(s*7);
+  girl.mouth.scale.y=.05+.055*Math.abs(Math.sin(s*7));
+  aim([-3,3.7,7.7],[-2,2.45,2.1]);
+ }else if(s<3.3){
+  girl.root.position.set(-2,0,2.2);
+  aim([-2.1,3.1,5.2],[-2,2.55,2.2]);
+ }else if(s<5){
+  man.root.position.set(3,0,1);friend.root.position.set(6,0,-1);
+  aim([1.2,4.2,12],[0,1.8,1]);
+ }else if(s<6.72){
+  man.root.position.set(3,0,1);
+  aim([4.1,3.6,6.5],[3,2.45,1]);
+ }else if(s<7.8){
+  aim([0,7,20],[0,2,-5]);
+ }else if(s<8.4){
+  man.root.position.x=3+smooth(7.8,8.4,s)*.8;
+  aim([3,3.4,7],[3.2,1.9,1]);
+ }else{
+  girl.root.position.set(-2,-.35,8.2);
+  redGirl.root.position.set(2,-.35,9.3);
+  girl.head.position.y=2.35;redGirl.head.position.y=2.35;
+  aim([0,5.6,20],[0,1.5,8]);
+ }
+ ripples.forEach((r,i)=>{
+  const k=1+.24*Math.sin(s*2+i);r.scale.set(k,k,k);
+  r.material.opacity=.28+.2*Math.sin(s*2+i)**2;
+ });
  renderer.render(scene,camera);
 };
-
 window.renderAt(0);
 </script>
 </body>
