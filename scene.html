@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9ec}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87c9ef}
 canvas{display:block;width:100%;height:100%}
 </style>
 </head>
@@ -14,9 +14,10 @@ import * as T from './node_modules/three/build/three.module.js';
 
 const W=720,H=1280;
 const scene=new T.Scene();
-scene.background=new T.Color(0x9bc9ec);
-scene.fog=new T.Fog(0x9bc9ec,48,125);
-const camera=new T.PerspectiveCamera(34,W/H,.1,180);
+scene.background=new T.Color(0x83c9f1);
+scene.fog=new T.Fog(0x83c9f1,45,100);
+
+const camera=new T.PerspectiveCamera(37,W/H,.1,150);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(W,H);
 renderer.setPixelRatio(1);
@@ -24,250 +25,342 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.toneMapping=T.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.18;
+renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new T.HemisphereLight(0xeaf5ff,0x526246,2.05));
-const sun=new T.DirectionalLight(0xffe5c3,3.1);
-sun.position.set(-12,22,15);sun.castShadow=true;
+scene.add(new T.HemisphereLight(0xeaf7ff,0x526246,2));
+const sun=new T.DirectionalLight(0xffe6c7,3);
+sun.position.set(-12,22,15);
+sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-32;sun.shadow.camera.right=32;
-sun.shadow.camera.top=35;sun.shadow.camera.bottom=-25;
 scene.add(sun);
-const fill=new T.DirectionalLight(0xc9e5ff,1.05);fill.position.set(12,9,7);scene.add(fill);
+const fill=new T.DirectionalLight(0xc4e9ff,1.2);
+fill.position.set(12,10,8);
+scene.add(fill);
 
-const materials=new Map();
-function material(color,rough=.78,metal=0){
- const key=[color,rough,metal].join('_');
- if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness:rough,metalness:metal}));
- return materials.get(key);
+const mats=new Map();
+function mat(c,rough=.75){
+ const k=c+'_'+rough;
+ if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color:c,roughness:rough}));
+ return mats.get(k);
 }
-const boxGeo=new T.BoxGeometry(1,1,1);
-function box(parent,x,y,z,w,h,d,color,rough=.78){
- const m=new T.Mesh(boxGeo,material(color,rough));
- m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;m.receiveShadow=true;
- parent.add(m);return m;
+const cube=new T.BoxGeometry(1,1,1);
+function box(p,x,y,z,w,h,d,c){
+ const m=new T.Mesh(cube,mat(c));
+ m.position.set(x,y,z);m.scale.set(w,h,d);
+ m.castShadow=true;m.receiveShadow=true;p.add(m);return m;
 }
-function sphere(parent,x,y,z,sx,sy,sz,color,rough=.72){
- const m=new T.Mesh(new T.SphereGeometry(1,24,18),material(color,rough));
- m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+function ball(p,x,y,z,sx,sy,sz,c){
+ const m=new T.Mesh(new T.SphereGeometry(1,20,16),mat(c));
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);
+ m.castShadow=true;p.add(m);return m;
 }
-function cylinder(parent,x,y,z,rt,rb,h,color,segments=16){
- const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,segments),material(color));
- m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+function group(p,x=0,y=0,z=0){
+ const g=new T.Group();g.position.set(x,y,z);p.add(g);return g;
 }
-function shapeMesh(parent,points,z,color){
- const s=new T.Shape();s.moveTo(points[0][0],points[0][1]);
- for(let i=1;i<points.length;i++)s.lineTo(points[i][0],points[i][1]);
- s.closePath();
- const m=new T.Mesh(new T.ShapeGeometry(s),material(color));
- m.position.z=z;m.castShadow=true;parent.add(m);return m;
-}
-function line(parent,pts,r,color){
- const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
- const m=new T.Mesh(new T.TubeGeometry(curve,20,r,8,false),material(color));
- parent.add(m);return m;
+function line(p,a,b,r,c){
+ const curve=new T.CatmullRomCurve3([new T.Vector3(...a),new T.Vector3(...b)]);
+ const m=new T.Mesh(new T.TubeGeometry(curve,8,r,6,false),mat(c));
+ p.add(m);return m;
 }
 
-// Ground, lawn texture accents, paving and pool
-box(scene,0,-.45,-2,110,.7,110,0x4f9b43);
-for(let i=0;i<85;i++){
- const x=((i*37)%96)-48,z=((i*23)%75)-38;
- const blade=box(scene,x,-.055,z,.035,.12,.035,i%3?0x75b95a:0x8bc96a);
- blade.rotation.z=((i%5)-2)*.18;
-}
-box(scene,0,-.02,8,16,.18,12,0xb9b6a9);
-box(scene,0,.09,8,14.9,.12,10.9,0x36b7d2);
-for(const x of [-7.55,7.55])box(scene,x,.23,8,.24,.28,11.2,0xf2eee3);
-for(const z of [2.5,13.5])box(scene,0,.23,z,15.3,.28,.24,0xf2eee3);
-for(let i=0;i<7;i++){
- const r=new T.Mesh(new T.TorusGeometry(.45+(i%3)*.18,.045,8,32),new T.MeshStandardMaterial({color:0xc5f5fa,transparent:true,opacity:.55,roughness:.3}));
- r.rotation.x=Math.PI/2;r.position.set(-5+(i%4)*3.2,.19,4+Math.floor(i/4)*5);scene.add(r);
+/* ENVIRONMENT */
+box(scene,0,-.6,-2,100,1,100,0x4b9946);
+box(scene,0,-.04,8,17,.2,13,0xbdb9aa);
+box(scene,0,.08,8,15.8,.16,11.8,0x29b8d4);
+
+// Pool water
+const water=box(scene,0,.17,8,15.3,.12,11.3,0x22b7dc);
+water.material=new T.MeshStandardMaterial({
+ color:0x20b9df,roughness:.2,metalness:.08,
+ transparent:true,opacity:.88
+});
+for(let i=0;i<8;i++){
+ const r=new T.Mesh(new T.TorusGeometry(.5+i*.17,.025,8,40),
+ new T.MeshBasicMaterial({color:0xc7f8ff,transparent:true,opacity:.5}));
+ r.rotation.x=Math.PI/2;
+ r.position.set(-5+(i%4)*3.3,.25,4+Math.floor(i/4)*5);
+ scene.add(r);
 }
 
-// House with roof, trim, windows, door
-box(scene,-1,3,-13,19,6,1.3,0xe8dfcf);
-const roof=new T.Mesh(new T.ConeGeometry(13,4.2,4),material(0x8f3c32));
-roof.position.set(-1,8,-13);roof.rotation.y=Math.PI/4;roof.scale.set(1,.8,.7);roof.castShadow=true;scene.add(roof);
-box(scene,-1,6.1,-13,19.5,.25,1.7,0x35465c);
+// Pool borders
+for(const x of [-7.8,7.8])box(scene,x,.26,8,.25,.35,11.8,0xf5eee2);
+for(const z of [2.1,13.9])box(scene,0,.26,z,15.8,.35,.25,0xf5eee2);
+
+// House
+box(scene,-1,3,-13,19,6,1.4,0xe8dfcf);
+const roof=new T.Mesh(new T.ConeGeometry(13,4.2,4),mat(0x913d34));
+roof.position.set(-1,8,-13);roof.rotation.y=Math.PI/4;
+roof.scale.set(1,.8,.7);scene.add(roof);
 for(const x of [-7,0,5]){
- box(scene,x,3.5,-12.28,2.65,2.8,.12,0x4b8eae);
- box(scene,x,3.5,-12.18,.13,2.9,.1,0xf6e9d6);
- box(scene,x,3.5,-12.17,2.75,.13,.1,0xf6e9d6);
+ box(scene,x,3.5,-12.2,2.5,2.7,.13,0x4388a7);
+ box(scene,x,3.5,-12.1,.12,2.8,.12,0xf8e9d4);
+ box(scene,x,3.5,-12.1,2.6,.12,.12,0xf8e9d4);
 }
-box(scene,-1,1.5,-12.18,2.2,3,.2,0x70462f);
-box(scene,-1,1.5,-12.04,1.82,2.72,.08,0x9a6948);
-sphere(scene,-.32,1.5,-11.96,.09,.09,.06,0xe9c45d);
+box(scene,-1,1.5,-12,2.1,3,.2,0x70452f);
 
-// Fence, shrubs and trees
-for(let i=0;i<18;i++){
- const x=-22+i*2.6;
- box(scene,x,.75,18,.18,1.5,.2,0x8b603d);
-}
-box(scene,0,1.42,18,47,.16,.2,0xe7dfd0);
+// Fence
 for(let i=0;i<19;i++){
- const x=-25+i*2.85,z=-19-(i%3)*3.5;
- cylinder(scene,x,1.8,z,.25,.38,3.6,0x79502f,10);
- sphere(scene,x,4.1,z,1.75,1.85,1.55,i%2?0x37894a:0x459b4e);
- sphere(scene,x-.9,3.8,z+.2,.95,1.05,.9,0x4da657);
+ const x=-23+i*2.6;
+ box(scene,x,.7,18,.16,1.4,.18,0x8b603d);
 }
-for(let i=0;i<22;i++){
- const x=-21+i*2.0;
- sphere(scene,x,.55,15.2,.8,.55,.75,i%2?0x367f39:0x5b9d43);
+box(scene,0,1.4,18,48,.14,.18,0xe8dfd0);
+
+// Trees
+for(let i=0;i<13;i++){
+ const x=-24+i*4,z=-21-(i%3)*3;
+ box(scene,x,1.8,z,.35,3.6,.35,0x79502f);
+ ball(scene,x,4,z,1.8,1.9,1.7,0x378a4a);
+ ball(scene,x-.7,3.8,z+.2,1,1.2,1,0x4a9e52);
 }
 
-// Character builder: rounded toy-like head, layered hair, detailed outfit
-function makeCharacter(cfg){
- const root=new T.Group();scene.add(root);
- const torso=new T.Group();root.add(torso);
- box(torso,0,1.62,0,1.08,1.08,.58,cfg.jacket||cfg.shirt);
+/* CHARACTERS */
+function character(o){
+ const root=group(scene);
+ const body=group(root,0,0,0);
+ box(body,0,1.5,0,1.05,1.05,.58,o.shirt);
+ box(body,0,1.03,0,.34,.18,.62,o.shirt);
  // Neck and head
- cylinder(root,0,2.27,0,.19,.2,.28,cfg.skin,16);
- const head=new T.Group();head.position.set(0,2.78,0);root.add(head);
- sphere(head,0,0,0,.53,.56,.47,cfg.skin,.88);
- // ears
- sphere(head,-.54,-.02,0,.12,.17,.11,cfg.skin);
- sphere(head,.54,-.02,0,.12,.17,.11,cfg.skin);
- // hair cap and sculpted locks
- sphere(head,0,.39,-.035,.56,.29,.49,cfg.hair);
- if(cfg.hairType==='swept'){
-   const lock1=sphere(head,-.17,.48,.25,.38,.22,.28,cfg.hair);lock1.rotation.z=-.22;
-   const lock2=sphere(head,.12,.54,.18,.43,.2,.28,cfg.hair);lock2.rotation.z=.12;
-   const lock3=sphere(head,.34,.38,.08,.27,.23,.34,cfg.hair);lock3.rotation.z=-.42;
-   const side=sphere(head,.45,.02,-.03,.16,.43,.22,cfg.hair);side.rotation.z=-.12;
-   sphere(head,-.42,.13,.04,.18,.3,.22,cfg.hair);
- }else if(cfg.hairType==='long'){
-   sphere(head,0,.42,-.08,.58,.26,.5,cfg.hair);
-   const fringe=sphere(head,0,.32,.37,.52,.18,.16,cfg.hair);fringe.rotation.z=.06;
-   const left=sphere(head,-.48,-.24,-.02,.18,.68,.28,cfg.hair);
-   const right=sphere(head,.48,-.24,-.02,.18,.68,.28,cfg.hair);
-   left.rotation.z=-.08;right.rotation.z=.08;
+ box(root,0,2.18,0,.27,.3,.3,o.skin);
+ const head=group(root,0,2.8,0);
+ box(head,0,0,0,.98,1.03,.82,o.skin);
+ // Hair cap
+ box(head,0,.48,-.02,1.04,.25,.88,o.hair);
+ if(o.long){
+  box(head,-.48,-.18,-.12,.16,.9,.72,o.hair);
+  box(head,.48,-.18,-.12,.16,.9,.72,o.hair);
+  box(head,0,.32,.43,.82,.2,.14,o.hair);
  }else{
-   for(let i=0;i<6;i++){
-    const h=sphere(head,-.38+i*.15,.48+(i%2)*.1,-.02,.19,.27,.2,cfg.hair);
-    h.rotation.z=(i-2)*-.12;
-   }
+  box(head,-.25,.43,.25,.3,.32,.3,o.hair);
+  box(head,.15,.47,.28,.4,.28,.28,o.hair);
  }
- // eyes and brows on front (+Z)
- for(const side of [-1,1]){
-   sphere(head,side*.2,.045,.425,.09,.115,.045,0xffffff,.45);
-   sphere(head,side*.2,.035,.466,.047,.073,.025,0x22232a,.35);
-   sphere(head,side*.185,.065,.486,.018,.025,.012,0xffffff,.2);
-   const brow=box(head,side*.2,.235,.425,.2,.045,.055,cfg.brow||cfg.hair);
-   brow.rotation.z=side===-1?.12:-.12;
+ // Eyes
+ for(const s of [-1,1]){
+  box(head,s*.22,.06,.42,.16,.19,.045,0xffffff);
+  box(head,s*.22,.055,.46,.07,.12,.025,0x20232a);
+  box(head,s*.22,.2,.43,.2,.05,.05,o.hair);
  }
- if(cfg.expression==='sad'){
-   line(head,[[-.16,-.12,.465],[-.08,-.19,.48],[0,-.2,.48],[.08,-.19,.48],[.16,-.12,.465]],.025,0x773e43);
- }else{
-   line(head,[[-.13,-.17,.47],[0,-.21,.48],[.13,-.17,.47]],.022,0x70433b);
- }
- // Outfit details
- if(cfg.formal){
-   // white shirt panel, collar, tie and jacket lapels
-   box(torso,0,1.68,.303,.43,.92,.045,0xf4f0e8);
-   shapeMesh(torso,[[-.28,2.15],[0,1.91],[.28,2.15],[.17,2.28],[-.17,2.28]],.34,0xf8f4ec);
-   shapeMesh(torso,[[-.13,1.99],[0,1.83],[.13,1.99],[.075,1.34],[-.075,1.34]],.37,0x171d29);
-   shapeMesh(torso,[[-.53,2.2],[-.15,2.02],[-.03,1.25],[-.48,1.25]],.355,0x202633);
-   shapeMesh(torso,[[.53,2.2],[.15,2.02],[.03,1.25],[.48,1.25]],.355,0x202633);
-   for(let i=0;i<3;i++)sphere(torso,.34,1.65-i*.19,.39,.025,.025,.015,0xb5a47f);
- }
- // arms and hands
+ // Mouth
+ box(head,0,-.25,.43,.24,.045,.035,o.mouth||0x713d3d);
+
  const arms=[],legs=[];
- for(const side of [-1,1]){
-   const arm=new T.Group();arm.position.set(side*.67,1.98,0);root.add(arm);
-   const upper=box(arm,0,-.29,0,.31,.63,.43,cfg.jacket||cfg.shirt);
-   const cuff=box(arm,0,-.62,.015,.29,.13,.4,cfg.formal?0xf0ece5:cfg.skin);
-   sphere(arm,0,-.82,.025,.16,.18,.16,cfg.skin);
-   arms.push(arm);
-   const leg=new T.Group();leg.position.set(side*.27,1.08,0);root.add(leg);
-   box(leg,0,-.39,0,.42,.78,.46,cfg.pants);
-   box(leg,0,-.84,.1,.44,.2,.65,cfg.shoes||0x242832);
-   legs.push(leg);
- }
- // hair fringe / tear accents added later if crying
- const tears=[];
- if(cfg.crying){
-   for(const side of [-1,1]){
-     const tear=new T.Mesh(new T.SphereGeometry(.055,12,10),new T.MeshStandardMaterial({color:0x55c9ff,transparent:true,opacity:.9,roughness:.15}));
-     tear.position.set(side*.2,-.16,.49);tear.scale.set(.6,1.6,.45);head.add(tear);tears.push(tear);
-     line(head,[[side*.2,-.14,.49],[side*.21,-.29,.48],[side*.2,-.39,.46]],.018,0x55c9ff);
-   }
- }
- return {root,head,arms,legs,tears,torso};
-}
-const blonde=makeCharacter({shirt:0x171d28,jacket:0x171d28,pants:0x202633,skin:0xf2c39f,hair:0xd8bd88,hairType:'swept',formal:true,expression:'neutral',brow:0x9d8255,shoes:0x171a22});
-const pink=makeCharacter({shirt:0xf0a5bd,jacket:0xf0a5bd,pants:0xf0e9e4,skin:0xffd4c2,hair:0xe9dfd3,hairType:'long',expression:'sad',crying:true});
-const friend=makeCharacter({shirt:0xe8e6dd,jacket:0xe8e6dd,pants:0x30343d,skin:0xdba986,hair:0x4d3930,hairType:'short',expression:'neutral'});
-const red=makeCharacter({shirt:0xb92335,jacket:0xb92335,pants:0x292d35,skin:0xf5c1a5,hair:0xa51f2a,hairType:'long',expression:'sad'});
-const granny=makeCharacter({shirt:0x725747,jacket:0x725747,pants:0x51443b,skin:0xe5bd9f,hair:0x99999d,hairType:'long',expression:'neutral'});
-blonde.root.position.set(2.6,0,1.2);
-pink.root.position.set(-2.6,0,2.8);
-friend.root.position.set(6,0,-1);
-red.root.position.set(-5,0,5.8);
-granny.root.position.set(10,0,-3);
+ for(const s of [-1,1]){
+  const arm=group(root,s*.67,1.92,0);
+  box(arm,0,-.32,0,.3,.68,.42,o.shirt);
+  box(arm,0,-.72,.02,.25,.18,.3,o.skin);
+  arms.push(arm);
 
-// Poolside prop: simplified ceramic toilet
-const toilet=new T.Group();scene.add(toilet);toilet.position.set(11,0,-1.2);
-const porcelain=new T.MeshStandardMaterial({color:0xf4f2ec,roughness:.22,metalness:.02});
-function ceramicBox(x,y,z,w,h,d){const m=new T.Mesh(boxGeo,porcelain);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;toilet.add(m);return m;}
-ceramicBox(0,.55,0,.9,1.05,.95);
-ceramicBox(0,1.12,-.18,1.08,.18,1.15);
-const bowl=new T.Mesh(new T.CylinderGeometry(.43,.5,.18,24),porcelain);bowl.position.set(0,1.25,.16);toilet.add(bowl);
-ceramicBox(0,1.65,-.34,.85,.9,.16);
+  const leg=group(root,s*.27,1,0);
+  box(leg,0,-.36,0,.4,.72,.44,o.pants);
+  box(leg,0,-.77,.09,.43,.18,.62,o.shoes||0x252832);
+  legs.push(leg);
+ }
+ // Bow for pink girl
+ if(o.bow){
+  box(head,-.34,.67,.15,.28,.22,.13,0x171923);
+  box(head,-.52,.67,.15,.22,.18,.13,0x171923);
+ }
+ return {root,head,arms,legs,body,o};
+}
 
-// Animation helpers
-function smooth(a,b,x){const q=T.MathUtils.clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);}
-function look(pos,target){camera.position.set(...pos);camera.lookAt(...target);}
-function animateChar(c,t,phase,walk=0){
- const w=Math.sin(t*7+phase);
- c.root.position.y=.025*Math.sin(t*3.6+phase);
- c.head.rotation.y=.055*Math.sin(t*1.8+phase);
- c.head.rotation.x=.025*Math.sin(t*2.2+phase);
- c.legs[0].rotation.x=walk*.48*w;
- c.legs[1].rotation.x=-walk*.48*w;
- c.arms[0].rotation.x=-walk*.35*w+.04*Math.sin(t*3+phase);
- c.arms[1].rotation.x=walk*.35*w-.04*Math.sin(t*3+phase);
- c.arms[0].rotation.z=.035*Math.sin(t*2+phase);
- c.arms[1].rotation.z=-.035*Math.sin(t*2+phase);
+const pink=character({
+ shirt:0xf08eaf,skin:0xffd3c1,hair:0xe7ddd4,
+ pants:0xf1e8e4,long:true,bow:true,mouth:0x773d49
+});
+const blond=character({
+ shirt:0x202633,skin:0xf0c29f,hair:0xd6b77d,
+ pants:0x202633,long:false,shoes:0x151820
+});
+const brown=character({
+ shirt:0xe8a0b8,skin:0xe8b99c,hair:0x51372e,
+ pants:0x30343d,long:true
+});
+const red=character({
+ shirt:0xc42d3c,skin:0xf4c1a7,hair:0xa3222c,
+ pants:0x292d35,long:true
+});
+const grandpa=character({
+ shirt:0x765846,skin:0xe1b99b,hair:0x96969a,
+ pants:0x51443b,long:true
+});
+
+// Character starting positions
+pink.root.position.set(-2.5,0,2.8);
+blond.root.position.set(2.5,0,1.5);
+brown.root.position.set(5,0,7);
+red.root.position.set(-4,0,8);
+grandpa.root.position.set(10,0,-2);
+
+// Pool float rings
+function ring(x,z,c){
+ const g=group(scene,x,.5,z);
+ const m=new T.Mesh(new T.TorusGeometry(.65,.18,12,32),mat(c,.35));
+ m.rotation.x=Math.PI/2;g.add(m);
+ return g;
 }
-function resetPositions(){
- blonde.root.position.set(2.6,0,1.2);pink.root.position.set(-2.6,0,2.8);
- friend.root.position.set(6,0,-1);red.root.position.set(-5,0,5.8);
- granny.root.position.set(10,0,-3);
+const float1=ring(4,7,0xffa6c7);
+const float2=ring(-3,10,0xffdf65);
+const float3=ring(1,5,0x72d6f0);
+
+// Beach ball
+const beach=ball(scene,-1,.8,6,.42,.42,.42,0xffe45b);
+beach.material=new T.MeshStandardMaterial({color:0xffdf4d,roughness:.3});
+ball(beach,0,0,0,.43,.43,.43,0xffdf4d);
+
+// Splash particles
+const drops=[];
+for(let i=0;i<65;i++){
+ const d=ball(scene,0,-20,0,.045,.07,.045,0xc9f7ff);
+ drops.push(d);
 }
+const splashRings=[];
+for(let i=0;i<5;i++){
+ const r=new T.Mesh(new T.TorusGeometry(.4+i*.18,.035,8,36),
+ new T.MeshBasicMaterial({color:0xd9fbff,transparent:true,opacity:.8}));
+ r.rotation.x=Math.PI/2;scene.add(r);splashRings.push(r);
+}
+
+// Water ripples
+const ripples=[];
+for(let i=0;i<10;i++){
+ const r=new T.Mesh(new T.TorusGeometry(.5,.025,8,36),
+ new T.MeshBasicMaterial({color:0xd9fbff,transparent:true,opacity:.4}));
+ r.rotation.x=Math.PI/2;scene.add(r);ripples.push(r);
+}
+
+function smooth(a,b,x){
+ const q=T.MathUtils.clamp((x-a)/(b-a),0,1);
+ return q*q*(3-2*q);
+}
+function cameraAt(p,target){
+ camera.position.set(...p);camera.lookAt(...target);
+}
+function pose(c,t,phase=0){
+ const v=Math.sin(t*5+phase);
+ c.root.position.y=.045*Math.sin(t*4+phase);
+ c.head.rotation.y=.08*Math.sin(t*2+phase);
+ c.head.rotation.x=.035*Math.sin(t*3+phase);
+ c.arms[0].rotation.x=.3*v;
+ c.arms[1].rotation.x=-.3*v;
+ c.legs[0].rotation.x=-.2*v;
+ c.legs[1].rotation.x=.2*v;
+}
+function reset(){
+ pink.root.position.set(-2.5,0,2.8);
+ blond.root.position.set(2.5,0,1.5);
+ brown.root.position.set(5,0,7);
+ red.root.position.set(-4,0,8);
+ grandpa.root.position.set(10,0,-2);
+ pink.root.rotation.set(0,0,0);
+ blond.root.rotation.set(0,0,0);
+ brown.root.rotation.set(0,0,0);
+ red.root.rotation.set(0,0,0);
+}
+
 window.renderAt=(t)=>{
- const s=Math.max(0,Math.min(Number(t)||0,10));
- resetPositions();
- animateChar(blonde,s,1,0);animateChar(pink,s,0,0);
- animateChar(friend,s,2,.12);animateChar(red,s,3,0);animateChar(granny,s,4,0);
- if(s<2.35){
-   pink.root.position.x=-2.25;
-   pink.head.rotation.x=.035*Math.sin(s*7);
-   pink.arms[0].rotation.z=-.3;pink.arms[1].rotation.z=.3;
-   pink.tears.forEach((q,i)=>{q.position.y=-.16-(s*1.2+i*.12)% .22;});
-   look([-2.65,3.55,8.7],[-2.25,2.75,2.7]);
- }else if(s<3.3){
-   look([-2.1,3.25,7.4],[-1.5,2.35,2.4]);
- }else if(s<5){
-   blonde.root.position.set(2.6,0,1.2);
-   friend.root.position.set(5.3,0,-.4);
-   look([2.0,3.5,10.2],[2.8,2.65,1.1]);
- }else if(s<6.72){
-   blonde.root.position.set(2.6,0,1.2);
-   look([2.1,3.4,8.6],[2.6,2.7,1.1]);
- }else if(s<7.8){
-   look([0,9.5,25],[0,2,-5]);
- }else if(s<8.4){
-   blonde.root.position.x=2.6+smooth(7.8,8.4,s)*.45;
-   look([2.8,3.5,9],[2.8,2.5,1.2]);
+ t=Math.max(0,Math.min(10,Number(t)||0));
+ reset();
+
+ pose(pink,t,0);
+ pose(blond,t,1);
+ pose(brown,t,2);
+ pose(red,t,3);
+ pose(grandpa,t,4);
+
+ // Water shimmer
+ water.position.y=.17+.025*Math.sin(t*4);
+
+ // Hide splash particles unless splash shot is active
+ for(const d of drops)d.position.set(0,-20,0);
+ for(const r of splashRings)r.visible=false;
+
+ if(t<2.15){
+  // Pink girl close-up
+  pink.root.position.set(-2.4,0,2.8);
+  pink.head.rotation.y=.12*Math.sin(t*4);
+  pink.head.rotation.x=-.08+.04*Math.sin(t*5);
+  pink.arms[0].rotation.z=-.25;
+  pink.arms[1].rotation.z=.25;
+  cameraAt([-2.5,3.7,8.2],[-2.4,2.8,2.7]);
+
+ }else if(t<3.6){
+  // Second close angle / reaction
+  pink.head.rotation.y=.22;
+  pink.head.rotation.x=.06;
+  cameraAt([-1.5,3.3,7.5],[-2.4,2.8,2.7]);
+
+ }else if(t<5.4){
+  // Water splash shot
+  const u=(t-3.6)/1.8;
+  const cx=-.5,cz=7;
+  for(let i=0;i<drops.length;i++){
+   const a=i*2.399;
+   const rise=(u*2.8+(i%7)*.08);
+   const radius=.25+u*2.3+(i%5)*.08;
+   drops[i].position.set(
+    cx+Math.cos(a)*radius,
+    .3+Math.abs(Math.sin(a*1.7))*rise,
+    cz+Math.sin(a)*radius
+   );
+  }
+  for(let i=0;i<splashRings.length;i++){
+   const r=splashRings[i];
+   r.visible=true;
+   r.position.set(cx,.28+i*.025,cz);
+   const k=(u+i*.08)%1;
+   r.scale.setScalar(.25+k*2.8);
+   r.material.opacity=1-k;
+  }
+  cameraAt([0,4.6,15],[0,1,7]);
+
+ }else if(t<7.8){
+  // Wide pool group shot
+  pink.root.position.set(-3,.15,7);
+  blond.root.position.set(2,.15,5.8);
+  brown.root.position.set(4,.15,9);
+  red.root.position.set(-1,.15,10);
+  grandpa.root.position.set(9,0,-2);
+  for(const c of [pink,blond,brown,red]){
+   c.root.position.y=.12+.13*Math.sin(t*4+c.root.position.x);
+   c.arms[0].rotation.x=.7*Math.sin(t*5);
+   c.arms[1].rotation.x=-.7*Math.sin(t*5);
+  }
+  float1.position.set(4,.4,9);
+  float2.position.set(-3,.4,7);
+  float3.position.set(1,.4,5.5);
+  beach.position.set(-1+Math.sin(t*2)*2,.8+Math.abs(Math.sin(t*3))*.5,6);
+  cameraAt([0,8,25],[0,1.6,7.5]);
+
+ }else if(t<8.8){
+  // Blond character reaction close-up
+  blond.root.position.set(2.5,0,1.5);
+  blond.head.rotation.y=.18*Math.sin(t*5);
+  blond.arms[0].rotation.x=-.5;
+  blond.arms[1].rotation.x=-.5;
+  cameraAt([2.5,3.6,8.2],[2.5,2.7,1.5]);
+
  }else{
-   pink.root.position.set(-2.1,-.2,8.4);
-   red.root.position.set(2.1,-.2,9.3);
-   pink.head.position.y=2.68;red.head.position.y=2.68;
-   look([0,6.6,23],[0,1.7,8.5]);
+  // Return to pool group / final reaction
+  pink.root.position.set(-3,.1,7);
+  red.root.position.set(1,.1,9);
+  brown.root.position.set(4,.1,8);
+  blond.root.position.set(2,.1,5);
+  for(const c of [pink,red,brown,blond]){
+   c.root.position.y=.1+.12*Math.sin(t*5+c.root.position.x);
+  }
+  cameraAt([0,7.5,23],[0,1.7,7.5]);
+ }
+
+ // Floating rings and ripples
+ for(let i=0;i<ripples.length;i++){
+  const r=ripples[i];
+  r.position.set(-5+(i%5)*2.5,.27,4+Math.floor(i/5)*5);
+  r.scale.setScalar(.7+.18*Math.sin(t*3+i));
+  r.material.opacity=.25+.2*Math.sin(t*2+i);
  }
  renderer.render(scene,camera);
 };
+
 window.renderAt(0);
 </script>
 </body>
